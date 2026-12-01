@@ -224,3 +224,15 @@ Never delete a backup or lock file just to resolve an error. Use [recovery instr
 - **Need Linux/macOS commands?** See [the alternative terminal instructions](ONBOARDING.md).
 
 **Privacy:** The samples use synthetic data. Reports can still contain case IDs, file paths and tool names. Do not publish raw logs or use confidential customer inputs without approval.
+
+## Test AET-generated apps
+
+From the AEA repository root on `dev`, after the locked setup above, run:
+
+```powershell
+uv run --locked --extra strands --extra langgraph --with-requirements tests/integration/aet/requirements.txt python scripts/check_aet_apps.py
+```
+
+The first run needs Git and network access to install the pinned AET scaffolder and `pydantic-settings`, which the generated apps import. Both are test-only dependencies. App generation and evaluation use the mock provider and need no API keys.
+
+Expect six PASS lines. For each framework, the baseline and clean repeat score 5/5 with exit 0. Changing order 1001 from shipped to cancelled scores 4/5 with exit 1. The script checks the failing case and the baseline hashes, then deletes its temporary apps. The whole command exits 0 when both frameworks meet those expectations.

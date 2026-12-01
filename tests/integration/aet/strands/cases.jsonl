@@ -1,0 +1,5 @@
+{"id": "order-1001", "input": "order status ORD-1001", "expected_output": "Sample order ORD-1001 status: shipped.", "expected_tool_calls": [{"name": "get_order_status", "arguments": {"order_id": "ORD-1001"}}]}
+{"id": "order-1002", "input": "order status ORD-1002", "expected_output": "Sample order ORD-1002 status: processing.", "expected_tool_calls": [{"name": "get_order_status", "arguments": {"order_id": "ORD-1002"}}]}
+{"id": "order-1003", "input": "order status ORD-1003", "expected_output": "Sample order ORD-1003 status: delivered.", "expected_tool_calls": [{"name": "get_order_status", "arguments": {"order_id": "ORD-1003"}}]}
+{"id": "order-9999", "input": "order status ORD-9999", "expected_output": "Sample order ORD-9999 was not found.", "expected_tool_calls": [{"name": "get_order_status", "arguments": {"order_id": "ORD-9999"}}]}
+{"id": "no-order", "input": "hello", "output_contains": ["Offline Strands demo"], "expected_tool_calls": []}

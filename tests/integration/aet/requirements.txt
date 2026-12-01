@@ -1,0 +1,2 @@
+aet-scaffolder @ git+https://github.com/AdityaSreevatsaK/agentic-engineering-toolkit.git@655ab35261efd42db939308369437a7f23ea87c5
+pydantic-settings==2.16.3

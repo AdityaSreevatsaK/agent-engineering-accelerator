@@ -12,6 +12,8 @@ Start with the **Before you start** section, open Windows PowerShell, and copy t
 
 The guide covers setup, Strands, LangGraph, creating an agent, demonstrations, testing, benchmarks, reports and troubleshooting. All example flows have expected results and output locations.
 
+To test AEA without bringing an application, [generate and evaluate two AET apps](docs/STEP_BY_STEP.md#test-aet-generated-apps).
+
 ## What AEA does
 
 | Feature | Purpose |
