@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from hashlib import sha256
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -131,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
                     *(arg for case in DEFERRED_CASES for arg in ("--deselect", case)),
                     *(f"tests/unit/{name}" for name in TEST_MODULES),
                 ]
-            return subprocess.call(command, cwd=ROOT)
+            # Trace assertions require samples even on hosts that suppress telemetry.
+            return subprocess.call(command, cwd=ROOT, env={**os.environ, "OTEL_TRACES_SAMPLER": "always_on"})
         finally:
             for target in reversed(tuple(expected)):
                 if target.is_symlink() or not target.is_file():

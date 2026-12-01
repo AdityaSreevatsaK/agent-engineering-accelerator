@@ -14,10 +14,12 @@ GOOD = "examples.orders.agent:build_agent"
 BAD = "examples.orders.agent:build_broken_agent"
 
 
-def command(target: str, baseline: Path, runs: Path, *, update: bool) -> subprocess.CompletedProcess[str]:
+def command(
+    target: str, baseline: Path, runs: Path, *, update: bool, dataset: str = DATASET,
+) -> subprocess.CompletedProcess[str]:
     argv = [
         sys.executable, "-m", "agent_accelerator.cli",
-        "check", DATASET,
+        "check", dataset,
         "--adapter", "strands", "--agent", target,
         "--baseline", str(baseline), "--runs-dir", str(runs),
         "--max-samples", "1",
@@ -85,6 +87,18 @@ def main() -> None:
             raise AssertionError("Checking a broken agent unexpectedly changed the approved baseline")
         print("PASS: full CLI good baseline, matching run and deliberately broken refund policy")
         print("PASS: regression exit=1, documented failing case and unchanged baseline")
+
+        invalid = base / "invalid.jsonl"
+        sentinel = "PRIVATE_TEST_INPUT"
+        invalid.write_text('{"input": "' + sentinel + '"', encoding="utf-8")
+        rejected = command(GOOD, baseline, base / "invalid-runs", update=True, dataset=str(invalid))
+        if rejected.returncode != 2 or "invalid.jsonl:1: invalid case" not in rejected.stderr:
+            raise AssertionError(f"Expected a line-specific dataset error, exit={rejected.returncode}")
+        if sentinel in rejected.stdout + rejected.stderr:
+            raise AssertionError("Validation error disclosed the synthetic input")
+        if {p.name: p.read_bytes() for p in baseline.iterdir() if p.is_file()} != saved:
+            raise AssertionError("Invalid dataset changed the approved baseline")
+        print("PASS: invalid dataset returns exit=2 with redacted diagnostics and unchanged baseline")
 
 
 if __name__ == "__main__":

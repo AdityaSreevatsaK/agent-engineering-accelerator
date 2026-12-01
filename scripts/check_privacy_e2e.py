@@ -33,6 +33,7 @@ def run_case(dataset: Path, directory: Path, adapter: str, agent: str, capture: 
     env = {
         **os.environ,
         "PYTHONUTF8": "1",
+        "OTEL_TRACES_SAMPLER": "always_on",
         "AWS_EC2_METADATA_DISABLED": "true",
         "AWS_ACCESS_KEY_ID": "",
         "AWS_SECRET_ACCESS_KEY": "",
@@ -56,8 +57,12 @@ def run_case(dataset: Path, directory: Path, adapter: str, agent: str, capture: 
     paths = [p for p in directory.rglob("*") if p.is_file() and p.suffix in SUFFIXES]
     if not any(p.suffix == ".json" for p in paths):
         raise AssertionError(f"{adapter}: missing Inspect JSON result")
-    if not any(p.name == "traces.jsonl" for p in paths):
-        raise AssertionError(f"{adapter}: missing OpenTelemetry trace export")
+    traces = [p for p in paths if p.name == "traces.jsonl"]
+    if not any(
+        json.loads(line).get("name") == "eval_case"
+        for path in traces for line in path.read_text(encoding="utf-8").splitlines()
+    ):
+        raise AssertionError(f"{adapter}: missing evaluation span in OpenTelemetry trace export")
     if not any(p.name == "report.md" for p in paths):
         raise AssertionError(f"{adapter}: missing report")
     return paths
@@ -82,11 +87,11 @@ def main() -> None:
                     raise AssertionError(f"{adapter}: synthetic input leaked to {p.name}")
             print(f"PASS: {adapter} default logs, traces, report and CLI output redact the sentinel")
 
-        captured = run_case(dataset, folder / "strands-captured", *ADAPTERS[0], True)
-        logs = [p for p in captured if p.suffix == ".json"]
-        if not any(SENTINEL in p.read_text(encoding="utf-8", errors="replace") for p in logs):
-            raise AssertionError("Explicit capture did not preserve the synthetic test input")
-        print("PASS: explicit capture contains the sentinel only in disposable opt-in outputs")
+            captured = run_case(dataset, folder / f"{adapter}-captured", adapter, agent, True)
+            logs = [p for p in captured if p.suffix == ".json"]
+            if not any(SENTINEL in p.read_text(encoding="utf-8") for p in logs):
+                raise AssertionError(f"{adapter}: opt-in log is missing the synthetic input")
+            print(f"PASS: {adapter} opt-in log preserves the synthetic input")
     print("PASS: captured test data removed with the temporary directory")
 
 

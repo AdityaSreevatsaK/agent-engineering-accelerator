@@ -4,7 +4,11 @@
 **Decision:** Engineering checks passed. **Release NOT APPROVED.**  
 **Scope:** Local demonstrations and synthetic evaluation only.
 
-## Evidence verified
+## Verification on 1 December 2026
+
+The integrated `dev` revision `529159a96a4b9303c2ca5bf37a3ba0eabee2dd3e` passed all seven jobs in [run 43731421915](https://github.com/AdityaSreevatsaK/agent-engineering-accelerator/actions/runs/43731421915). The default branch at `c7d8795a3b3b519e4db9e364b8a0cba5c7a2ba10` passed its [separate four-job unit workflow](https://github.com/AdityaSreevatsaK/agent-engineering-accelerator/actions/runs/43749706755). These results apply only to the cited commits. Independent pilot evidence and release approval remain outstanding.
+
+## Evidence reviewed for the 15 November decision
 
 | Check | Evidence | Result |
 | --- | --- | --- |

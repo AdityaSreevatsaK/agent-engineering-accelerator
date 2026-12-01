@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from jsonschema.exceptions import SchemaError
 from jsonschema.validators import validator_for
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 DATASET_FORMAT_VERSION = 1
 
@@ -73,8 +73,16 @@ def load_dataset(path: Path) -> list[Case]:
             continue
         try:
             cases.append(Case.model_validate_json(line))
-        except ValueError as exc:
-            raise ValueError(f"{path}:{line_no}: invalid case: {exc}") from exc
+        except ValidationError as exc:
+            # Error messages and unknown field names can contain raw case content.
+            error = exc.errors(include_input=False, include_context=False, include_url=False)[0]
+            location = error["loc"]
+            field = location[0] if location and location[0] in Case.model_fields else None
+            reason = error["type"]
+            if field == "expected_json_schema" and reason == "value_error":
+                reason = "invalid JSON Schema"
+            detail = f"{field}: {reason}" if field else reason
+            raise ValueError(f"{path}:{line_no}: invalid case: {detail}") from None
     ids = [c.id for c in cases]
     duplicates = sorted({i for i in ids if ids.count(i) > 1})
     if duplicates:
