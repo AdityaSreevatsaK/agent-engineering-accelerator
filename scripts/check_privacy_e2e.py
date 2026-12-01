@@ -82,11 +82,11 @@ def main() -> None:
                     raise AssertionError(f"{adapter}: synthetic input leaked to {p.name}")
             print(f"PASS: {adapter} default logs, traces, report and CLI output redact the sentinel")
 
-        captured = run_case(dataset, folder / "strands-captured", *ADAPTERS[0], True)
-        logs = [p for p in captured if p.suffix == ".json"]
-        if not any(SENTINEL in p.read_text(encoding="utf-8", errors="replace") for p in logs):
-            raise AssertionError("Explicit capture did not preserve the synthetic test input")
-        print("PASS: explicit capture contains the sentinel only in disposable opt-in outputs")
+            captured = run_case(dataset, folder / f"{adapter}-captured", adapter, agent, True)
+            logs = [p for p in captured if p.suffix == ".json"]
+            if not any(SENTINEL in p.read_text(encoding="utf-8") for p in logs):
+                raise AssertionError(f"{adapter}: opt-in log is missing the synthetic input")
+            print(f"PASS: {adapter} opt-in log preserves the synthetic input")
     print("PASS: captured test data removed with the temporary directory")
 
 

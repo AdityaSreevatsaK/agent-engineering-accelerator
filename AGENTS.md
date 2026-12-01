@@ -749,7 +749,7 @@ The quick command includes every unit-test module's non-slow cases, including th
 
 **Do not equate green CI with universal coverage.** Inspect selected/deselected counts on the quick, slow and conformance lanes, and keep real cloud-provider scenarios out of CI. Comparison/statistics cases likewise use independently asserted synthetic oracles; missing original archives have not been restored.
 
-For future release decisions, follow [the release-candidate checklist](docs/RELEASE_CANDIDATE_CHECKLIST.md) and confirm the same immutable `dev` SHA passes all six CI jobs.
+For future release decisions, follow [the release-candidate checklist](docs/RELEASE_CANDIDATE_CHECKLIST.md) and confirm the same immutable `dev` SHA passes all seven CI jobs.
 
 ### 15.2 Framework conformance
 
@@ -820,9 +820,10 @@ The repository uses Ruff with Python 3.11 target, maximum line length 120, and s
 - Ubuntu, Python 3.11.
 - Ubuntu, Python 3.12.
 - Full offline example suite, dependent on the matrix.
+- Fresh-environment scripted onboarding measurement, dependent on the matrix.
 - Offline regression/privacy/demo/wheel acceptance suite, dependent on the matrix.
 
-**All six jobs must succeed before merging changes to the integration branch.** The existing CI deliberately clears common provider credentials and checks the committed dependency lock.
+**All seven jobs must succeed before merging changes to the integration branch.** The existing CI deliberately clears common provider credentials and checks the committed dependency lock.
 
 ---
 
