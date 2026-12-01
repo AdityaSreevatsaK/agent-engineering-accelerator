@@ -33,14 +33,18 @@ Passing this gate does not certify security or package licences.
 
 ## 3. Two packages lacking machine-readable installed licence metadata
 
-Both packages had **missing installed licence metadata** across all four previous CI environments. I independently inspected exact upstream release tags, not just package names.
+Both packages had **missing installed licence metadata** across all four previous CI environments. The references below identify the upstream texts used for comparison.
 
 | Package and locked version | Upstream versioned source evidence | Candidate licence, unapproved |
 | --- | --- | --- |
 | `agent-client-protocol==0.12.1` | [SDK LICENSE at tag 0.12.1](https://github.com/agentclientprotocol/python-sdk/blob/0.12.1/LICENSE), Git blob `d645695673349e3947e8e5ae42332d0ac3164cd7` | Apache License 2.0 |
 | `tiktoken==0.14.0` | [LICENSE at tag 0.14.0](https://github.com/openai/tiktoken/blob/0.14.0/LICENSE), Git blob `83ed1036f70d4f419307e8a044a35e163cc35201` | MIT License |
 
-This establishes **public upstream text at these tags only**, not legal permission for AEA's intended environment. An authorised reviewer must inspect the *actual pinned wheel/sdist contents*, licence notices and redistribution requirements and record an explicit organisation-specific decision. Do not inject the upstream labels into installed-wheel metadata as though verified.
+The [archive inventory](evidence/distribution-licences.csv) covers all 50 wheels and both source archives for these two packages in the lock at `c5f398ec37f229126089ce3b4faff5f0137997c0`. Every distribution matched its locked SHA-256. Both agent-client-protocol archives and 43 tiktoken archives included a byte-identical copy of the tagged licence. The seven tiktoken Windows wheels matched after CRLF-to-LF conversion.
+
+To reproduce a row, download its distribution URL, verify its SHA-256 against the cited lock, then read the listed licence member from the archive without installing the package. Compare its bytes with the linked upstream tag. The Git blob IDs in the inventory refer to the original member bytes before line-ending conversion.
+
+The security and licence owners still need to assess notices, redistribution obligations and intended organisational use. Repeat the archive comparison when a reviewed version or distribution hash changes.
 
 ## 4. CI action provenance
 
