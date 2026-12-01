@@ -4,6 +4,12 @@
 **Decision:** Engineering checks passed. **Release NOT APPROVED.**  
 **Scope:** Local demonstrations and synthetic evaluation only.
 
+## Evidence added on 2 December 2026
+
+All seven jobs passed for `c5f398ec37f229126089ce3b4faff5f0137997c0`, including both adapter privacy checks and the invalid-dataset baseline check. [Integrated CI run](https://github.com/AdityaSreevatsaK/agent-engineering-accelerator/actions/runs/46715820574).
+
+The [security handover](SECURITY_APPROVAL_HANDOFF.md) includes the distribution licence inspection for this lock. The release decision and independent review requirements below still apply.
+
 ## Verification on 1 December 2026
 
 The integrated `dev` revision `529159a96a4b9303c2ca5bf37a3ba0eabee2dd3e` passed all seven jobs in [run 43731421915](https://github.com/AdityaSreevatsaK/agent-engineering-accelerator/actions/runs/43731421915). The default branch at `c7d8795a3b3b519e4db9e364b8a0cba5c7a2ba10` passed its [separate four-job unit workflow](https://github.com/AdityaSreevatsaK/agent-engineering-accelerator/actions/runs/43749706755). These results apply only to the cited commits. Independent pilot evidence and release approval remain outstanding.

@@ -137,11 +137,7 @@ This still does **not** rule out undisclosed vulnerabilities or malicious
 packages.
 
 The two installed package metadata omissions are
-`agent-client-protocol==0.12.1` and `tiktoken==0.14.0`. Their **exact upstream
-tagged licence files** are now cited in
-[the security approval handover](SECURITY_APPROVAL_HANDOFF.md). These are
-candidate licence identifications, not verified wheel/sdist terms or permission
-to use/distribute them. The handover also records platform exclusions, NTFS,
+`agent-client-protocol==0.12.1` and `tiktoken==0.14.0`. The [security approval handover](SECURITY_APPROVAL_HANDOFF.md) records the licence text comparison for all 52 locked distributions. The licence owner still needs to decide permitted use and redistribution. The handover also records platform exclusions, NTFS,
 data retention, CI action dependencies and the remaining approval fields.
 
 ## Security boundaries and remaining findings
@@ -152,7 +148,7 @@ data retention, CI action dependencies and the remaining approval fields.
 | P1 | Default logs/traces minimise payloads but retain possible identifiers (case IDs, tool and model names, paths, numerical metadata) | Synthetic sentinel checks pass; classify outputs before real data |
 | P1 | Explicit `--capture-content` persists raw prompts/tool payloads | Opt-in only; define access control, encrypted storage and retention before confidential use |
 | P1 | Windows file ACLs and backup storage policy have not been approved | New POSIX snapshots use restricted modes; obtain NTFS ACL policy and retention owner |
-| P2 | Baseline activation can briefly remove the active path even when cooperating writers are locked | [Issue #123](https://github.com/AdityaSreevatsaK/agent-engineering-accelerator/issues/123) covers concurrent readers and a compatibility-safe redesign |
+| P2 | Baseline activation can briefly remove the active path even when cooperating writers are locked | Cooperating readers consult the previous snapshot during activation. See [completed issue #123](https://github.com/AdityaSreevatsaK/agent-engineering-accelerator/issues/123) |
 | P2 | Advisory vulnerability and transitive dependency licence review not yet formally signed off | Execute dated scans, triage fixes and document exceptions |
 | P2 | CI Actions pinned to verified commit SHAs | Implemented; update pins only after reviewing upstream changes |
 | P2 | Live providers, network timeouts, quota handling and real model-usage costs | Require approved provider tests; not exercised by no-cost CI |
