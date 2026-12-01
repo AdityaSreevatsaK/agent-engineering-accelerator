@@ -33,6 +33,7 @@ def run_case(dataset: Path, directory: Path, adapter: str, agent: str, capture: 
     env = {
         **os.environ,
         "PYTHONUTF8": "1",
+        "OTEL_TRACES_SAMPLER": "always_on",
         "AWS_EC2_METADATA_DISABLED": "true",
         "AWS_ACCESS_KEY_ID": "",
         "AWS_SECRET_ACCESS_KEY": "",
@@ -56,8 +57,12 @@ def run_case(dataset: Path, directory: Path, adapter: str, agent: str, capture: 
     paths = [p for p in directory.rglob("*") if p.is_file() and p.suffix in SUFFIXES]
     if not any(p.suffix == ".json" for p in paths):
         raise AssertionError(f"{adapter}: missing Inspect JSON result")
-    if not any(p.name == "traces.jsonl" for p in paths):
-        raise AssertionError(f"{adapter}: missing OpenTelemetry trace export")
+    traces = [p for p in paths if p.name == "traces.jsonl"]
+    if not any(
+        json.loads(line).get("name") == "eval_case"
+        for path in traces for line in path.read_text(encoding="utf-8").splitlines()
+    ):
+        raise AssertionError(f"{adapter}: missing evaluation span in OpenTelemetry trace export")
     if not any(p.name == "report.md" for p in paths):
         raise AssertionError(f"{adapter}: missing report")
     return paths
