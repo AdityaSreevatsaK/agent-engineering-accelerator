@@ -235,4 +235,9 @@ uv run --locked --extra strands --extra langgraph --with-requirements tests/inte
 
 The first run needs Git and network access to install the pinned AET scaffolder and `pydantic-settings`, which the generated apps import. Both are test-only dependencies. App generation and evaluation use the mock provider and need no API keys.
 
-Expect six PASS lines. For each framework, the baseline and clean repeat score 5/5 with exit 0. Changing order 1001 from shipped to cancelled scores 4/5 with exit 1. The script checks the failing case and the baseline hashes, then deletes its temporary apps. The whole command exits 0 when both frameworks meet those expectations.
+Expect nine PASS lines across three generated apps. Each baseline and clean repeat scores 5/5 with exit 0. Each planted defect scores 4/5 with exit 1.
+
+- The LangGraph and Strands tool agents report the incorrect status for order 1001.
+- The LangGraph RAG app checks the cited source and policy text for four queries, plus a query with no matching passage. Changing the return window from 30 to 90 days must fail only the return-window case.
+
+The script checks the reported failure and baseline hashes, then deletes the temporary apps. The command exits 0 when all three apps meet these expectations.
