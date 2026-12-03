@@ -1,4 +1,4 @@
-"""Generate two mock AET apps and exercise the public AEA regression gate."""
+"""Generate mock AET apps and exercise the public AEA regression gate."""
 from hashlib import sha256
 import os
 from pathlib import Path
@@ -19,25 +19,31 @@ def snapshot(directory: Path) -> dict[Path, str]:
 
 def check_app(adapter: str, template: str, factory: str, mapping: list[str]) -> None:
     with TemporaryDirectory(prefix="aea-aet-") as tmp:
-        name = f"generated-{adapter}"
+        name = f"generated-{template}"
         project = Path(tmp) / name
         subprocess.run(
             [sys.executable, "-m", "aet_scaffolder.cli", "new", name, "--template", template,
              "--provider", "mock", "--output-dir", tmp],
             check=True, timeout=60,
         )
-        for filename in ("cases.jsonl", "aea_bridge.py"):
-            shutil.copyfile(FIXTURES / adapter / filename, project / filename)
+        is_rag = template == "langgraph-rag"
+        cases_dir = FIXTURES / (template if is_rag else adapter)
+        shutil.copyfile(cases_dir / "cases.jsonl", project / "cases.jsonl")
+        shutil.copyfile(FIXTURES / adapter / "aea_bridge.py", project / "aea_bridge.py")
+        if is_rag:
+            fixture = project / "data" / "knowledge.jsonl"
+            target, replacement, failing_case = "within 30 days", "within 90 days", "returns-window"
+        else:
+            fixture = project / "app" / "tools.py"
+            target, replacement, failing_case = '"ORD-1001": "shipped"', '"ORD-1001": "cancelled"', "order-1001"
         baseline = project / "baseline"
         saved = {}
         for phase in ("freeze", "repeat", "defect"):
             if phase == "defect":
-                tool = project / "app" / "tools.py"
-                source = tool.read_text(encoding="utf-8")
-                target = '"ORD-1001": "shipped"'
+                source = fixture.read_text(encoding="utf-8")
                 if source.count(target) != 1:
-                    raise RuntimeError(f"{adapter}: expected one order fixture to change")
-                tool.write_text(source.replace(target, '"ORD-1001": "cancelled"'), encoding="utf-8")
+                    raise RuntimeError(f"{template}: expected one occurrence in {fixture.name}")
+                fixture.write_text(source.replace(target, replacement), encoding="utf-8")
             runs = project / phase
             cmd = [sys.executable, "-m", "agent_accelerator.cli", "check", "cases.jsonl",
                    "--adapter", adapter, "--agent", factory, *mapping,
@@ -50,22 +56,24 @@ def check_app(adapter: str, template: str, factory: str, mapping: list[str]) -> 
             )
             expected_exit, tally = (1, "4/5") if phase == "defect" else (0, "5/5")
             if result.returncode != expected_exit or f"passed={tally}" not in result.stdout:
-                raise RuntimeError(f"{adapter} {phase}: exit {result.returncode}\n{result.stdout}\n{result.stderr}")
+                raise RuntimeError(f"{template} {phase}: exit {result.returncode}\n{result.stdout}\n{result.stderr}")
             current = snapshot(baseline)
             if phase == "freeze":
                 if not current or not (baseline / "report.md").is_file():
-                    raise RuntimeError(f"{adapter}: baseline missing")
+                    raise RuntimeError(f"{template}: baseline missing")
                 saved = current
             elif current != saved:
-                raise RuntimeError(f"{adapter} {phase}: baseline changed")
+                raise RuntimeError(f"{template} {phase}: baseline changed")
             if phase == "defect":
                 report, = runs.rglob("comparison.md")
-                if "REGRESSION:" not in result.stdout or "order-1001" not in report.read_text(encoding="utf-8"):
-                    raise RuntimeError(f"{adapter}: missing expected regression diagnostic")
-            print(f"PASS {adapter} {phase}: {tally}, exit {result.returncode}", flush=True)
+                expected_failure = f"## Newly failing\n\n- {failing_case} ("
+                if "REGRESSION:" not in result.stdout or expected_failure not in report.read_text(encoding="utf-8"):
+                    raise RuntimeError(f"{template}: missing expected regression diagnostic")
+            print(f"PASS {template} {phase}: {tally}, exit {result.returncode}", flush=True)
 
 
 if __name__ == "__main__":
-    check_app("langgraph", "tool-agent", "app.workflow:build_graph",
-              ["--input-map", "aea_bridge:graph_input", "--output-map", "aea_bridge:graph_answer"])
+    graph_mapping = ["--input-map", "aea_bridge:graph_input", "--output-map", "aea_bridge:graph_answer"]
+    check_app("langgraph", "tool-agent", "app.workflow:build_graph", graph_mapping)
     check_app("strands", "strands-agent", "aea_bridge:make_agent", [])
+    check_app("langgraph", "langgraph-rag", "app.workflow:build_graph", graph_mapping)

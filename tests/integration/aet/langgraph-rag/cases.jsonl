@@ -1,0 +1,5 @@
+{"id":"returns-window","input":"returns policy unused","output_contains":["[returns]","within 30 days"]}
+{"id":"refund-method","input":"refunds original payment","output_contains":["[returns]","original payment method"]}
+{"id":"shipping-time","input":"shipping warehouse confirmation","output_contains":["[shipping]","within two business days"]}
+{"id":"support-hours","input":"customer support hours","output_contains":["[support]","Monday through Friday","09:00 to 17:00"]}
+{"id":"no-evidence","input":"xylophone quasar","expected_output":"No relevant passages were found in the local knowledge base."}
