@@ -1,0 +1,5 @@
+{"id": "order-1001", "input": "order status ORD-1001", "expected_output": "Demo order ORD-1001 status: shipped."}
+{"id": "order-1002", "input": "order status ORD-1002", "expected_output": "Demo order ORD-1002 status: processing."}
+{"id": "order-1003", "input": "order status ORD-1003", "expected_output": "Demo order ORD-1003 status: delivered."}
+{"id": "order-9999", "input": "order status ORD-9999", "expected_output": "Demo order ORD-9999 was not found."}
+{"id": "no-order", "input": "hello", "output_contains": ["Mock response to: hello"]}
