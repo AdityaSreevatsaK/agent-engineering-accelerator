@@ -32,15 +32,20 @@ def check_app(adapter: str, template: str, factory: str, mapping: list[str]) -> 
         shutil.copyfile(FIXTURES / adapter / "aea_bridge.py", project / "aea_bridge.py")
         if is_rag:
             fixture = project / "data" / "knowledge.jsonl"
-            target, replacement, failing_case = "within 30 days", "within 90 days", "returns-window"
+            defects = {
+                "defect": ("within 30 days", "within 90 days", "returns-window"),
+                "citation-defect": ('"id":"shipping"', '"id":"unrelated-source"', "shipping-time"),
+            }
         else:
             fixture = project / "app" / "tools.py"
-            target, replacement, failing_case = '"ORD-1001": "shipped"', '"ORD-1001": "cancelled"', "order-1001"
+            defects = {"defect": ('"ORD-1001": "shipped"', '"ORD-1001": "cancelled"', "order-1001")}
         baseline = project / "baseline"
         saved = {}
-        for phase in ("freeze", "repeat", "defect"):
-            if phase == "defect":
-                source = fixture.read_text(encoding="utf-8")
+        # Start each mutation from the clean fixture so failures stay attributable.
+        source = fixture.read_text(encoding="utf-8")
+        for phase in ("freeze", "repeat", *defects):
+            if phase in defects:
+                target, replacement, _ = defects[phase]
                 if source.count(target) != 1:
                     raise RuntimeError(f"{template}: expected one occurrence in {fixture.name}")
                 fixture.write_text(source.replace(target, replacement), encoding="utf-8")
@@ -54,7 +59,7 @@ def check_app(adapter: str, template: str, factory: str, mapping: list[str]) -> 
                 cmd, cwd=project, env={**os.environ, "AET_PROVIDER": "mock", "AWS_EC2_METADATA_DISABLED": "true"},
                 text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=240,
             )
-            expected_exit, tally = (1, "4/5") if phase == "defect" else (0, "5/5")
+            expected_exit, tally = (1, "4/5") if phase in defects else (0, "5/5")
             if result.returncode != expected_exit or f"passed={tally}" not in result.stdout:
                 raise RuntimeError(f"{template} {phase}: exit {result.returncode}\n{result.stdout}\n{result.stderr}")
             current = snapshot(baseline)
@@ -64,9 +69,9 @@ def check_app(adapter: str, template: str, factory: str, mapping: list[str]) -> 
                 saved = current
             elif current != saved:
                 raise RuntimeError(f"{template} {phase}: baseline changed")
-            if phase == "defect":
+            if phase in defects:
                 report, = runs.rglob("comparison.md")
-                expected_failure = f"## Newly failing\n\n- {failing_case} ("
+                expected_failure = f"## Newly failing\n\n- {defects[phase][2]} ("
                 if "REGRESSION:" not in result.stdout or expected_failure not in report.read_text(encoding="utf-8"):
                     raise RuntimeError(f"{template}: missing expected regression diagnostic")
             print(f"PASS {template} {phase}: {tally}, exit {result.returncode}", flush=True)
