@@ -12,7 +12,7 @@ from math import isfinite
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from agent_accelerator.config import ADAPTERS, ConfigError, load_config
+from agent_accelerator.config import ADAPTERS, EVALUATION_KEYS, GATE_KEYS, ConfigError, load_config
 
 if TYPE_CHECKING:
     from agent_accelerator.judge import JudgeConfig
@@ -454,13 +454,13 @@ def _add_price_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--output-price", type=float, help="USD per million output tokens, for an estimated cost")
 
 
-def _add_run_args(parser: argparse.ArgumentParser) -> None:
+def _add_run_args(parser: argparse.ArgumentParser, *, deferred: bool = False) -> None:
     parser.add_argument("dataset", type=Path, help="JSONL dataset file")
     parser.add_argument(
         "--config",
         type=Path,
         metavar="FILE",
-        help="TOML file setting adapter, agent, input_map and output_map; flags given on the command line win",
+        help="legacy or versioned evaluation TOML; flags given on the command line win",
     )
     parser.add_argument("--agent", help="agent factory as module:function (required, here or in --config)")
     parser.add_argument("--adapter", choices=ADAPTERS, help="default: strands")
@@ -476,14 +476,14 @@ def _add_run_args(parser: argparse.ArgumentParser) -> None:
     )
     parser.add_argument("--runs-dir", type=Path, default=Path("runs"))
     parser.add_argument("--capture-content", action="store_true", help="keep prompts, outputs and tool payloads")
-    parser.add_argument("--epochs", type=int, default=1, help="run each case N times (for live models)")
+    parser.add_argument("--epochs", type=int, default=None if deferred else 1, help="run each case N times")
     parser.add_argument("--case-timeout", type=int, metavar="SECONDS", help="Inspect per-sample clock-time limit")
     parser.add_argument("--run-timeout", type=int, metavar="SECONDS", help="whole-run supervised worker deadline")
     parser.add_argument("--max-samples", type=int, help="run at most N cases at once (default: Inspect's limit)")
     parser.add_argument(
         "--scorer",
         action="append",
-        default=[],
+        default=None if deferred else [],
         help="extra Inspect scorer as module:function (repeatable); a case passes only if every scorer passes",
     )
     parser.add_argument(
@@ -511,14 +511,15 @@ def _add_run_args(parser: argparse.ArgumentParser) -> None:
     _add_price_args(parser)
 
 
-def _add_threshold_args(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument("--max-new-failures", type=_nonnegative_int, default=0)
-    parser.add_argument("--max-pass-rate-drop", type=_rate, default=0.0, help="fraction, e.g. 0.05")
-    parser.add_argument("--max-error-rate-increase", type=_rate, default=0.0, help="fraction, e.g. 0.05")
+def _add_threshold_args(parser: argparse.ArgumentParser, *, deferred: bool = False) -> None:
+    parser.add_argument("--max-new-failures", type=_nonnegative_int, default=None if deferred else 0)
+    parser.add_argument("--max-pass-rate-drop", type=_rate, default=None if deferred else 0.0, help="fraction, e.g. 0.05")
+    parser.add_argument("--max-error-rate-increase", type=_rate, default=None if deferred else 0.0,
+                        help="fraction, e.g. 0.05")
     parser.add_argument(
         "--min-case-pass-rate",
         type=_positive_rate,
-        default=1.0,
+        default=None if deferred else 1.0,
         help="share of epochs a case must pass to count as passing, e.g. 0.8 (default 1.0: every epoch)",
     )
     parser.add_argument(
@@ -569,7 +570,7 @@ def _alpha(value: str) -> float:
     return alpha
 
 
-def build_parser() -> argparse.ArgumentParser:
+def build_parser(*, deferred: bool = False) -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="aea", description="Agent evaluation and regression checks.")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -585,11 +586,14 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.add_argument("--adapter", choices=ADAPTERS, help="default: strands")
     doctor.add_argument("--input-map", metavar="MODULE:FUNCTION", help="LangGraph input mapper to import-check")
     doctor.add_argument("--output-map", metavar="MODULE:FUNCTION", help="LangGraph output mapper to import-check")
-    doctor.add_argument("--scorer", action="append", default=[], help="custom scorer to import-check (repeatable)")
+    doctor.add_argument("--scorer", action="append", default=None if deferred else [],
+                        help="custom scorer to import-check (repeatable)")
     doctor.set_defaults(func=_doctor)
 
     run = sub.add_parser("run", help="run an agent against a dataset")
-    _add_run_args(run)
+    _add_run_args(run, deferred=deferred)
+    run.add_argument("--strict", action=argparse.BooleanOptionalAction, default=None if deferred else False,
+                     help="require effective scoring and complete runs")
     run.set_defaults(func=_run)
 
     cmp = sub.add_parser("compare", help="compare a run against a baseline")
@@ -610,13 +614,14 @@ def build_parser() -> argparse.ArgumentParser:
     backups.set_defaults(func=_backups)
 
     chk = sub.add_parser("check", help="run a dataset and compare it against a baseline run directory")
-    _add_run_args(chk)
+    _add_run_args(chk, deferred=deferred)
     chk.add_argument("--baseline", type=Path, required=True, help="baseline run directory")
     chk.add_argument(
         "--update-baseline", action="store_true", help="replace the baseline with this run instead of comparing"
     )
-    _add_threshold_args(chk)
-    chk.add_argument("--strict", action="store_true", help="require effective scoring and complete matching runs")
+    _add_threshold_args(chk, deferred=deferred)
+    chk.add_argument("--strict", action=argparse.BooleanOptionalAction, default=None if deferred else False,
+                     help="require effective scoring and complete matching runs")
     chk.add_argument(
         "--allow-failing-baseline", action="store_true", help="acknowledge failing cases in a strict baseline"
     )
@@ -635,8 +640,21 @@ def _apply_config(parser: argparse.ArgumentParser, args: argparse.Namespace) -> 
     if args.config is not None:
         config = load_config(args.config)
         for key, value in config.items():
+            if not hasattr(args, key):
+                # All sections have already been validated. Doctor only checks
+                # imports; run has no comparison thresholds.
+                if key in (*EVALUATION_KEYS, *GATE_KEYS):
+                    continue
+                raise ConfigError("unsupported configuration setting")
             if getattr(args, key) is None:
                 setattr(args, key, value)
+    defaults = {
+        "epochs": 1, "scorer": [], "strict": False, "max_new_failures": 0,
+        "max_pass_rate_drop": 0.0, "max_error_rate_increase": 0.0, "min_case_pass_rate": 1.0,
+    }
+    for key, value in defaults.items():
+        if hasattr(args, key) and getattr(args, key) is None:
+            setattr(args, key, value)
     if args.adapter is None:
         args.adapter = "strands"
     if args.agent is None:
@@ -657,7 +675,7 @@ def _apply_config(parser: argparse.ArgumentParser, args: argparse.Namespace) -> 
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = build_parser()
+    parser = build_parser(deferred=True)
     args = parser.parse_args(argv)
     if hasattr(args, "config"):
         try:

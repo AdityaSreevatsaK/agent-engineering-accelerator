@@ -85,3 +85,43 @@ not contained. This is not a sandbox, network restriction or security
 approval. The deadline covers the worker, not subsequent baseline activation.
 Strict manifests record the optional whole-run deadline; use the same value
 for strict comparison runs.
+
+
+### Versioned evaluation configuration (schema 1)
+
+Existing flat TOML files remain supported. To share evaluation and gate
+settings, declare an integer `schema_version = 1`:
+
+```toml
+schema_version = 1
+adapter = "strands"
+agent = "examples.calculator.agent:build_agent"
+
+[evaluation]
+epochs = 1
+max_samples = 1
+case_timeout = 30
+run_timeout = 300
+
+[gate]
+strict = true
+max_new_failures = 0
+max_pass_rate_drop = 0.0
+max_error_rate_increase = 0.0
+min_case_pass_rate = 1.0
+```
+
+Optional evaluation keys: `scorer` (array of factory references), `judge`,
+`golden`, `judge_rubric`, `judge_baseline`. Judge paths in TOML are relative
+to the configuration file; CLI paths and the positional dataset remain
+relative to the current directory. Optional gate key `max_p_value` is in
+(0, 1). Explicit flags override the corresponding configured values, including
+`--no-strict` and replacement of the entire scorer list by explicit
+`--scorer` flags. Unspecified settings use existing defaults.
+
+`doctor` validates the full configuration and checks configured factory
+references without invoking factories. `run` applies execution settings and
+strict mode but not comparison thresholds; `check` applies both sections.
+`compare` still takes explicit threshold flags. A configured judge can make
+provider calls during evaluation, so review the chosen model before running.
+Credentials, raw content capture and baseline activation are not TOML settings.

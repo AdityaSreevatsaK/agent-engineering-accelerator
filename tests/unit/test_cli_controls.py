@@ -351,3 +351,48 @@ def test_supervised_run_rejects_raw_capture(tmp_path):
                         "--run-timeout", "1", "--capture-content")
     assert cli.main(args) == cli.EXIT_ERROR
     assert not (tmp_path / "runs").exists()
+
+
+
+@pytest.mark.parametrize("command", ["run", "check"])
+def test_versioned_settings_and_explicit_override_precedence(seen, tmp_path, command):
+    path = tmp_path / "aea.toml"
+    path.write_text("""
+schema_version = 1
+agent = "test:factory"
+[evaluation]
+epochs = 3
+run_timeout = 60
+scorer = ["test:score"]
+[gate]
+strict = true
+max_new_failures = 2
+""", encoding="utf-8")
+    with pytest.raises(StopBeforeRun):
+        cli.main(command_args(command, tmp_path, "--config", str(path),
+                              "--epochs", "1", "--scorer", "test:override", "--no-strict"))
+    assert seen[0]["epochs"] == 1
+    assert seen[0]["run_timeout"] == 60
+    assert seen[0]["scorer"] == ["test:override"]
+    assert seen[0]["strict"] is False
+    if command == "check":
+        assert seen[0]["max_new_failures"] == 2
+
+
+def test_versioned_gate_uses_config_defaults(seen, tmp_path):
+    path = tmp_path / "aea.toml"
+    path.write_text("""
+schema_version = 1
+agent = "test:factory"
+[evaluation]
+epochs = 3
+[gate]
+strict = true
+max_pass_rate_drop = 0.1
+""", encoding="utf-8")
+    with pytest.raises(StopBeforeRun):
+        cli.main(command_args("check", tmp_path, "--config", str(path)))
+    assert seen[0]["epochs"] == 3
+    assert seen[0]["strict"] is True
+    assert seen[0]["max_pass_rate_drop"] == 0.1
+    assert seen[0]["max_new_failures"] == 0

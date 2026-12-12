@@ -220,3 +220,55 @@ def test_example_config_loads_and_every_reference_it_names_resolves_to_a_callabl
     for ref in refs.values():
         assert callable(load_factory(ref))
 
+
+
+
+def test_versioned_config_returns_typed_settings_and_config_relative_paths(tmp_path):
+    path = write_config(tmp_path / "aea.toml", """
+schema_version = 1
+adapter = "langgraph"
+agent = "example:factory"
+
+[evaluation]
+epochs = 3
+max_samples = 2
+case_timeout = 10
+run_timeout = 60
+scorer = ["checks:score"]
+judge = "mockllm/aea-judge-double"
+golden = "golden.jsonl"
+
+[gate]
+strict = true
+max_new_failures = 0
+min_case_pass_rate = 0.8
+max_p_value = 0.05
+""")
+    settings = load_config(path)
+    assert settings == {
+        "adapter": "langgraph", "agent": "example:factory",
+        "epochs": 3, "max_samples": 2, "case_timeout": 10, "run_timeout": 60,
+        "scorer": ["checks:score"], "judge": "mockllm/aea-judge-double",
+        "golden": tmp_path / "golden.jsonl", "strict": True, "max_new_failures": 0,
+        "min_case_pass_rate": 0.8, "max_p_value": 0.05,
+    }
+
+
+@pytest.mark.parametrize("body", [
+    "schema_version = 2",
+    "schema_version = true",
+    "schema_version = 1\nsecret_token = 'sentinel-private'",
+    "schema_version = 1\n[evaluation]\nepochs = true",
+    "schema_version = 1\n[evaluation]\nrun_timeout = 0",
+    "schema_version = 1\n[evaluation]\nscorer = 'x:y'",
+    "schema_version = 1\n[evaluation]\ncapture_content = true",
+    "schema_version = 1\n[gate]\nupdate_baseline = true",
+    "schema_version = 1\n[gate]\nmax_pass_rate_drop = nan",
+    "schema_version = 1\n[gate]\nmax_p_value = 1",
+    "schema_version = 1\n[gate]\nmin_case_pass_rate = 0",
+])
+def test_versioned_config_rejects_invalid_or_unsafe_settings(tmp_path, body):
+    path = write_config(tmp_path / "aea.toml", body)
+    with pytest.raises(ConfigError) as error:
+        load_config(path)
+    assert "sentinel-private" not in str(error.value)

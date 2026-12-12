@@ -249,3 +249,10 @@ Add `--run-timeout 300` to a normal redacted `aea run` or `aea check`
 command when you need a separate supervised evaluation process. A timeout
 returns exit code 2 and does not update the baseline. For strict gates,
 use the same deadline on the baseline and subsequent runs.
+
+
+### Reusable evaluation settings
+
+For recurring runs, use schema-1 TOML described in [USAGE.md](USAGE.md).
+The same file can be passed to doctor, run and check; explicit command flags
+override its values. Keep baseline activation explicit on the command line.
