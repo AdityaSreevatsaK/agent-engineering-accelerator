@@ -41,6 +41,10 @@ SCENARIOS = (
         "helpdesk-langgraph", "examples/helpdesk/dataset.jsonl", "passed=10/10",
         ["--adapter", "langgraph", "--agent", "examples.helpdesk.agent:build_agent"],
     ),
+    (
+        "document-extraction-langgraph", "examples/document_extraction/dataset.jsonl", "passed=20/20",
+        ["--adapter", "langgraph", "--agent", "examples.document_extraction.agent:build_agent", "--strict"],
+    ),
 )
 
 

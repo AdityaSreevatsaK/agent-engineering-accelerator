@@ -44,6 +44,7 @@ TEST_MODULES = (
     "test_controlled_pilot.py",
     "test_dataset.py",
     "test_dataset_prep.py",
+    "test_document_extraction.py",
     "test_dependency_licence_sbom.py",
     "test_dependency_inventory.py",
     "test_doctor.py",

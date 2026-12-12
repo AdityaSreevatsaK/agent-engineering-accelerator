@@ -149,3 +149,10 @@ test cases. Output must be a new .jsonl file in an existing directory; existing
 files and symbolic links are rejected. Use a private trusted local directory
 and approved synthetic data. POSIX output is owner-only; Windows ACLs and
 concurrent hostile filesystem changes are outside this guarantee.
+
+
+### Document extraction demonstration
+
+See [synthetic invoice extraction](../examples/document_extraction/README.md)
+for a 20-case offline structured-output example with exact field contracts,
+missing-field handling and a deliberately defective regression run.

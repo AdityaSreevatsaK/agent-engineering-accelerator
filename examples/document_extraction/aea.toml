@@ -1,0 +1,12 @@
+schema_version = 1
+adapter = "langgraph"
+agent = "examples.document_extraction.agent:build_agent"
+
+[evaluation]
+epochs = 1
+max_samples = 1
+case_timeout = 30
+run_timeout = 180
+
+[gate]
+strict = true

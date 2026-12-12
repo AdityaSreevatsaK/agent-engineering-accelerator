@@ -1099,3 +1099,10 @@ JSONL; `--require-assertions` rejects uncovered/empty-input cases. The
 shared library is `dataset_prep.py`. Neither coverage counts nor imported
 answers establish approved ground truth. Keep source values out of
 diagnostics and require explicit review before baseline activation.
+
+
+**Document extraction example:** `examples/document_extraction/` contains
+20 independently specified synthetic invoice text cases, a local LangGraph
+extraction double and a defective factory. Strict CLI regression tests require
+20/20 reference passes and four specific detected defects, without changing
+the baseline. This is not an OCR implementation or live-model quality evidence.
