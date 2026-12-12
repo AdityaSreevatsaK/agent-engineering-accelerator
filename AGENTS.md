@@ -1084,3 +1084,10 @@ runs. The worker executes only evaluation/reporting; parent-side baseline
 activation must never be moved into the cancellable worker. This is not a
 sandbox, and detached descendants are not guaranteed to terminate. Maintain
 the real subprocess and baseline preservation checks in `test_worker.py`.
+
+
+**Versioned evaluation configuration:** Legacy flat TOML stays supported.
+Schema 1 adds typed `[evaluation]` and `[gate]` sections validated in
+`config.py`; CLI flags override configured settings, then defaults apply.
+Do not permit raw capture, credentials or baseline activation via configuration.
+Use the same loader for future local UI tooling. See `docs/USAGE.md`.
