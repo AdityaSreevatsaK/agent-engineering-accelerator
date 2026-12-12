@@ -55,3 +55,18 @@ with deterministic checks. Failing strict baselines require explicit
 `--allow-failing-baseline`. Strict mode requires redacted runs and a newly created
 strict baseline; legacy logs remain supported by non-strict comparisons.
 Scorer reference identity is recorded, not proof that scorer source code is unchanged.
+
+
+### Execution limits and input size
+
+Use `--case-timeout SECONDS` on `aea run` or `aea check` to set Inspect's
+per-sample clock-time limit. A sample stopped by an execution limit is an
+execution error, not a quality pass. Strict gates also reject recorded
+agent/execution errors even if an imperfect baseline was acknowledged.
+Strict comparisons record the chosen timeout in the evaluation manifest.
+This is cooperative execution control, not an OS-level kill guarantee for
+blocking synchronous code or external child processes. A full-run worker
+deadline and process-tree cancellation remain future work.
+JSONL dataset loading is capped at 64 MiB by default; library callers may
+supply an explicit `max_bytes` to `load_dataset`. Invalid UTF-8 is rejected
+without quoting input bytes.

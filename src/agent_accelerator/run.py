@@ -102,40 +102,51 @@ def new_run_dir(runs_dir: Path) -> Path:
     return run_dir
 
 
-def run_task(task: Task, run_dir: Path, capture_content: bool, max_samples: int | None = None) -> Path:
+def run_task(
+    task: Task, run_dir: Path, capture_content: bool, max_samples: int | None = None,
+    *, case_timeout: int | None = None,
+) -> Path:
     """Runs the task and returns the log path. The agent drives its own model, so Inspect's model is a mock.
 
     max_samples caps how many cases run at once (None: Inspect's default); live models need it for honest latency.
     """
     if max_samples is not None and max_samples < 1:
         raise ValueError("max_samples must be at least 1")
+    if case_timeout is not None and (type(case_timeout) is not int or case_timeout < 1):
+        raise ValueError("case_timeout must be a positive integer")
     # Without capture, Inspect logs to memory and only the scrubbed copy reaches disk, so a run
     # killed part way leaves no payloads behind. Realtime logging would buffer events on disk.
     log_dir = run_dir.as_posix() if capture_content else f"memory://agent-accelerator/{run_dir.name}"
-    [log] = eval(
-        task,
-        model="mockllm/model",
-        log_dir=log_dir,
-        log_format="json",
-        log_realtime=capture_content,
-        display="none",
-        fail_on_error=False,
-        max_samples=max_samples,
-        metadata={
-            "run_id": run_dir.name,
-            "capture_content": capture_content,
-            "max_samples": max_samples,
-            "accelerator_version": version("agent-accelerator"),
-        },
-    )
-    if capture_content:
-        return Path(log.location)
-    log_path = run_dir / log.location.rsplit("/", 1)[-1]
     try:
+        [log] = eval(
+            task,
+            model="mockllm/model",
+            log_dir=log_dir,
+            log_format="json",
+            log_realtime=capture_content,
+            display="none",
+            fail_on_error=False,
+            max_samples=max_samples,
+            time_limit=case_timeout,
+            metadata={
+                "run_id": run_dir.name,
+                "capture_content": capture_content,
+                "max_samples": max_samples,
+                "case_timeout": case_timeout,
+                "accelerator_version": version("agent-accelerator"),
+            },
+        )
+        if capture_content:
+            return Path(log.location)
+        log_path = run_dir / log.location.rsplit("/", 1)[-1]
         write_eval_log(scrub(read_eval_log(log.location)), log_path)
+        return log_path
     finally:
-        filesystem("memory").rm(log_dir, recursive=True)
-    return log_path
+        if not capture_content:
+            memory = filesystem("memory")
+            if memory.exists(log_dir):
+                memory.rm(log_dir, recursive=True)
+
 
 
 def scrub(log: EvalLog) -> EvalLog:
@@ -152,6 +163,8 @@ def scrub(log: EvalLog) -> EvalLog:
         if sample.metadata.get("agent_error"):
             sample.metadata["agent_error"] = error_type(sample.metadata["agent_error"])
         # Exception messages and tracebacks can quote prompts or tool payloads.
+        if sample.limit is not None and "reason" in type(sample.limit).model_fields:
+            sample.limit = sample.limit.model_copy(update={"reason": None})
         if sample.error:
             sample.error = EvalError(message=REDACTED, traceback=REDACTED, traceback_ansi=REDACTED)
         for name, score in (sample.scores or {}).items():

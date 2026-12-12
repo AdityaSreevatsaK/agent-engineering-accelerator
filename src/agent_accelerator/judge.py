@@ -115,8 +115,8 @@ def load_golden(path: Path, case_ids: set[str] | None = None) -> dict[str, Golde
             continue
         try:
             entry = GoldenEntry.model_validate_json(line)
-        except ValueError as exc:
-            raise ValueError(f"{path}:{line_no}: invalid golden entry: {exc}") from exc
+        except ValueError:
+            raise ValueError(f"{path}:{line_no}: invalid golden entry") from None
         if entry.id in entries:
             raise ValueError(f"{path}:{line_no}: duplicate golden id {entry.id!r}")
         entries[entry.id] = entry
@@ -134,8 +134,8 @@ def load_rubric(path: Path | None) -> list[Criterion]:
         return list(DEFAULT_RUBRIC)
     try:
         criteria = TypeAdapter(list[Criterion]).validate_json(path.read_bytes())
-    except ValueError as exc:
-        raise ValueError(f"{path}: invalid rubric: {exc}") from exc
+    except ValueError:
+        raise ValueError(f"{path}: invalid rubric") from None
     names = [c.name for c in criteria]
     if not criteria:
         raise ValueError(f"{path}: rubric has no criteria")

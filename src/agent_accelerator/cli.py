@@ -122,6 +122,9 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
     validate_prices(args.input_price, args.output_price)  # fail before spending on a run
     judge_config = _judge_config(args)
     strict = getattr(args, "strict", False)
+    case_timeout = getattr(args, "case_timeout", None)
+    if case_timeout is not None and case_timeout < 1:
+        raise ValueError("--case-timeout must be at least 1 second")
     case_ids: list[str] = []
     deterministic_ids: list[str] = []
     if strict:
@@ -165,6 +168,7 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
                 "case_ids": case_ids,
                 "deterministic_ids": sorted(deterministic_ids),
                 "epochs": args.epochs,
+                "case_timeout": case_timeout,
                 "scorers": args.scorer,
                 "adapter": args.adapter,
                 "input_map": args.input_map,
@@ -172,11 +176,13 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
                 "judge": {k: v for k, v in provenance.items() if not k.endswith("_path")}
                 if provenance else None,
             }
-        log_path = run_task(task, run_dir, args.capture_content, args.max_samples)
+        log_path = run_task(task, run_dir, args.capture_content, args.max_samples, case_timeout=case_timeout)
     except BaseException:
         # Nothing usable was written, and a log that failed mid-scrub may still hold payloads.
-        provider.shutdown()
-        shutil.rmtree(run_dir, ignore_errors=True)
+        try:
+            provider.shutdown()
+        finally:
+            shutil.rmtree(run_dir, ignore_errors=True)
         raise
     provider.shutdown()
     results = load_results(log_path)
@@ -190,6 +196,9 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
         hint = "failure values are redacted; rerun with --capture-content to see them (do not commit that log)"
         print(f"hint: {hint}", file=sys.stderr)
     print(f"report: {report_path.as_posix()}")
+    if any(case.error == "sample execution limit" for case in results.cases.values()):
+        print("ERROR sample execution limit reached; baseline not updated", file=sys.stderr)
+        return EXIT_ERROR, run_dir
     if strict and results.integrity_errors:
         for error in results.integrity_errors:
             print(f"strict evaluation error: {error}", file=sys.stderr)
@@ -443,6 +452,7 @@ def _add_run_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--runs-dir", type=Path, default=Path("runs"))
     parser.add_argument("--capture-content", action="store_true", help="keep prompts, outputs and tool payloads")
     parser.add_argument("--epochs", type=int, default=1, help="run each case N times (for live models)")
+    parser.add_argument("--case-timeout", type=int, metavar="SECONDS", help="Inspect per-sample clock-time limit")
     parser.add_argument("--max-samples", type=int, help="run at most N cases at once (default: Inspect's limit)")
     parser.add_argument(
         "--scorer",
@@ -640,6 +650,12 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except (ValueError, FileNotFoundError, ImportError) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    except OSError as exc:
+        print(f"error: filesystem or operating-system failure ({type(exc).__name__})", file=sys.stderr)
+        return EXIT_ERROR
+    except KeyboardInterrupt:
+        print("error: evaluation interrupted", file=sys.stderr)
         return EXIT_ERROR
 
 
