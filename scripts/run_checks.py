@@ -81,6 +81,7 @@ TEST_MODULES = (
     "test_tracing.py",
     "test_trace_export_privacy.py",
     "test_triage.py",
+    "test_worker.py",
 )
 
 # Full CLI coverage uses disposable synthetic calculator reference runs instead

@@ -70,3 +70,18 @@ deadline and process-tree cancellation remain future work.
 JSONL dataset loading is capped at 64 MiB by default; library callers may
 supply an explicit `max_bytes` to `load_dataset`. Invalid UTF-8 is rejected
 without quoting input bytes.
+
+
+### Whole-run deadline
+
+`aea run DATASET --config aea.toml --run-timeout 300` or the same flag on
+`aea check` starts evaluation and reporting in a fresh supervised Python
+worker. Comparison and baseline activation stay in the parent, so a timed-out
+worker cannot activate a new baseline via the AEA CLI. This mode disallows
+raw content capture. On POSIX the supervisor kills the worker's process
+group; on Windows it attempts taskkill /T /F and falls back to killing the
+direct worker. Detached processes and arbitrary application side effects are
+not contained. This is not a sandbox, network restriction or security
+approval. The deadline covers the worker, not subsequent baseline activation.
+Strict manifests record the optional whole-run deadline; use the same value
+for strict comparison runs.

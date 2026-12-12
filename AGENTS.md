@@ -1077,3 +1077,10 @@ Before proposing new work:
 legacy reports cannot prove strict completeness. Use explicit acknowledgement for
 a failing strict baseline. Keep exploratory comparisons non-strict when intentional
 dataset changes are being investigated. See docs/USAGE.md.
+
+
+**Supervised evaluation:** `--run-timeout SECONDS` is opt-in for redacted
+runs. The worker executes only evaluation/reporting; parent-side baseline
+activation must never be moved into the cancellable worker. This is not a
+sandbox, and detached descendants are not guaranteed to terminate. Maintain
+the real subprocess and baseline preservation checks in `test_worker.py`.

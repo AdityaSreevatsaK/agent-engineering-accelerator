@@ -241,3 +241,11 @@ Expect ten PASS lines across three generated apps. Each baseline and clean repea
 - The LangGraph RAG app checks the cited source and policy text for four queries, plus a query with no matching passage. Changing the return window from 30 to 90 days must fail only the return-window case. A separate run restores the original policy and changes only the shipping passage’s source ID. Its answer still says “within two business days”, but the incorrect citation must fail the shipping-time case.
 
 The script checks the reported failure and baseline hashes, then deletes the temporary apps. The command exits 0 when all three apps meet these expectations.
+
+
+### Optional whole-run deadline
+
+Add `--run-timeout 300` to a normal redacted `aea run` or `aea check`
+command when you need a separate supervised evaluation process. A timeout
+returns exit code 2 and does not update the baseline. For strict gates,
+use the same deadline on the baseline and subsequent runs.
