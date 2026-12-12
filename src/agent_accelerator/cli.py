@@ -513,7 +513,9 @@ def _add_run_args(parser: argparse.ArgumentParser, *, deferred: bool = False) ->
 
 def _add_threshold_args(parser: argparse.ArgumentParser, *, deferred: bool = False) -> None:
     parser.add_argument("--max-new-failures", type=_nonnegative_int, default=None if deferred else 0)
-    parser.add_argument("--max-pass-rate-drop", type=_rate, default=None if deferred else 0.0, help="fraction, e.g. 0.05")
+    parser.add_argument(
+        "--max-pass-rate-drop", type=_rate, default=None if deferred else 0.0, help="fraction, e.g. 0.05"
+    )
     parser.add_argument("--max-error-rate-increase", type=_rate, default=None if deferred else 0.0,
                         help="fraction, e.g. 0.05")
     parser.add_argument(
