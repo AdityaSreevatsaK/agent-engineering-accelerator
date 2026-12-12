@@ -74,3 +74,14 @@ The subprocess fault test deliberately leaves a missing active baseline, a retai
 5. After verifying that no writer exists and the baseline is readable, explicitly review the retained lock and any orphaned staging directory. Never remove or reuse either automatically.
 
 The tool does not determine whether an externally retained lock is safe to remove, automatically restore snapshots, or promise an atomic cross-process reader view.
+
+
+### Additional runtime controls
+
+The optional CLI case deadline delegates to Inspect's sample clock-time limit.
+Limit-halted samples fail evaluation and cannot be frozen by the CLI.
+Strict manifests include the deadline; strict checks reject execution errors
+even when the recorded scorer reports success. Non-capture logs are removed
+from the in-memory filesystem on cancellation and exceptional exits.
+The deadline does not isolate arbitrary code or guarantee termination of a
+blocking synchronous function; whole-process supervision is still required.

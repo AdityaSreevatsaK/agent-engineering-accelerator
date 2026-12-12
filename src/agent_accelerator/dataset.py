@@ -11,6 +11,7 @@ from jsonschema.validators import validator_for
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 DATASET_FORMAT_VERSION = 1
+DEFAULT_DATASET_MAX_BYTES = 64 * 1024 * 1024
 
 
 class ExpectedToolCall(BaseModel):
@@ -67,9 +68,19 @@ class Case(BaseModel):
         return schema
 
 
-def load_dataset(path: Path) -> list[Case]:
+def load_dataset(path: Path, *, max_bytes: int = DEFAULT_DATASET_MAX_BYTES) -> list[Case]:
+    if type(max_bytes) is not int or max_bytes < 1:
+        raise ValueError("dataset byte limit must be a positive integer")
+    with path.open("rb") as handle:
+        raw = handle.read(max_bytes + 1)
+    if len(raw) > max_bytes:
+        raise ValueError(f"{path}: dataset exceeds the {max_bytes}-byte limit")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError(f"{path}: dataset is not valid UTF-8") from None
     cases: list[Case] = []
-    for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+    for line_no, line in enumerate(text.splitlines(), start=1):
         if not line.strip():
             continue
         try:

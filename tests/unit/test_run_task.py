@@ -135,3 +135,57 @@ def test_with_capture_the_log_is_written_to_the_run_dir_unscrubbed(task, logging
     assert kwargs["log_realtime"] is True
     assert log_path.parent == run_dir
     assert INPUT_TEXT in log_path.read_text(encoding="utf-8")
+
+
+
+@pytest.mark.parametrize("timeout", [0, -1, True])
+def test_invalid_case_timeout_is_rejected_before_execution(task, eval_calls, tmp_path, timeout):
+    with pytest.raises(ValueError, match="case_timeout"):
+        run_task(task, tmp_path / "run", capture_content=True, case_timeout=timeout)
+    assert not eval_calls
+
+
+def test_case_timeout_is_forwarded_to_inspect(task, eval_calls, tmp_path):
+    run_task(task, tmp_path / "run", capture_content=True, case_timeout=5)
+    [kwargs] = eval_calls
+    assert kwargs["time_limit"] == 5
+    assert kwargs["metadata"]["case_timeout"] == 5
+
+
+def test_interrupted_eval_removes_in_memory_payload(task, tmp_path, monkeypatch):
+    paths = []
+
+    def interrupted(*args, **kwargs):
+        paths.append(kwargs["log_dir"])
+        with fsspec.open(kwargs["log_dir"] + "/partial.json", "w") as handle:
+            handle.write("private synthetic payload")
+        raise KeyboardInterrupt()
+
+    monkeypatch.setattr(run_module, "eval", interrupted)
+    with pytest.raises(KeyboardInterrupt):
+        run_task(task, run_dir_in(tmp_path), capture_content=False)
+    assert not fsspec.filesystem("memory").exists(paths[0])
+
+
+@pytest.mark.slow
+def test_real_inspect_sample_deadline_is_not_a_successful_case(tmp_path):
+    import asyncio
+
+    from inspect_ai import Task
+    from inspect_ai.dataset import Sample
+    from inspect_ai.solver import solver
+
+    from agent_accelerator.compare import load_results
+
+    @solver
+    def slow_solver():
+        async def solve(state, generate):
+            await asyncio.sleep(10)
+            return state
+
+        return solve
+
+    task = Task(dataset=[Sample(id="slow", input="synthetic")], solver=slow_solver())
+    result = load_results(run_task(task, run_dir_in(tmp_path), capture_content=False, case_timeout=1))
+    assert not result.cases["slow"].passed
+    assert result.cases["slow"].error == "sample execution limit"

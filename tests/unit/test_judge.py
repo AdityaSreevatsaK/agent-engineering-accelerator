@@ -1557,3 +1557,20 @@ def test_with_capture_the_log_keeps_the_tool_messages(evaluate):
 
     kept = [(m.function, m.text) for m in log.samples[0].messages if isinstance(m, ChatMessageTool)]
     assert kept == [("get_claim", f"{TOOL_SECRET} first"), ("get_policy", "second")]
+
+
+
+def test_invalid_golden_and_rubric_do_not_expose_validation_payload(tmp_path):
+    from agent_accelerator.judge import load_golden, load_rubric
+
+    golden = tmp_path / "golden.jsonl"
+    golden.write_text('{"id":"a","reference":"secret-sentinel","label":"secret-sentinel"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid golden entry") as error:
+        load_golden(golden)
+    assert "secret-sentinel" not in str(error.value)
+
+    rubric = tmp_path / "rubric.json"
+    rubric.write_text('[{"name":"secret-sentinel","description":"x"}]', encoding="utf-8")
+    with pytest.raises(ValueError, match="invalid rubric") as error:
+        load_rubric(rubric)
+    assert "secret-sentinel" not in str(error.value)

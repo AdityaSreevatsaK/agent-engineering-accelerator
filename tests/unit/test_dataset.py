@@ -315,3 +315,20 @@ def test_duplicate_case_diagnostic_does_not_reveal_id(tmp_path):
     with pytest.raises(ValueError, match="duplicate case ids") as error:
         load_dataset(path)
     assert "private-sentinel" not in str(error.value)
+
+
+
+def test_dataset_size_limit_is_enforced_before_parsing(tmp_path):
+    path = tmp_path / "cases.jsonl"
+    payload = b'{"id":"one","input":"hello"}\n'
+    path.write_bytes(payload)
+    assert len(load_dataset(path, max_bytes=len(payload))) == 1
+    with pytest.raises(ValueError, match="dataset exceeds"):
+        load_dataset(path, max_bytes=len(payload) - 1)
+
+
+def test_invalid_utf8_dataset_diagnostic(tmp_path):
+    path = tmp_path / "cases.jsonl"
+    path.write_bytes(b"\xff")
+    with pytest.raises(ValueError, match="not valid UTF-8"):
+        load_dataset(path)

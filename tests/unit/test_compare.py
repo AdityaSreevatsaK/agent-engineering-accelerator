@@ -1226,3 +1226,24 @@ def test_strict_integrity_rejects_missing_duplicate_and_inconclusive_epochs():
     first.scores["judge"] = Score(value=CORRECT, metadata={"order_disagreed": True})
     second.scores["judge"] = Score(value=CORRECT)
     assert strict_integrity_errors([first, second], manifest)
+
+
+
+def test_strict_integrity_rejects_execution_limits_and_errors():
+    from types import SimpleNamespace
+
+    from agent_accelerator.compare import strict_integrity_errors
+    from agent_accelerator.scorers import CASE_CHECKS
+
+    manifest = {
+        "version": 1, "case_ids": ["a"], "deterministic_ids": ["a"], "epochs": 1,
+        "scorers": [], "judge": None,
+    }
+    sample = SimpleNamespace(id="a", epoch=1, scores={CASE_CHECKS: Score(value=CORRECT)},
+                             limit=None, error=None, metadata={})
+    assert not strict_integrity_errors([sample], manifest)
+    sample.limit = object()
+    assert strict_integrity_errors([sample], manifest)
+    sample.limit = None
+    sample.metadata["agent_error"] = "TimeoutError"
+    assert strict_integrity_errors([sample], manifest)

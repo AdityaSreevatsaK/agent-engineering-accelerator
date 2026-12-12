@@ -256,7 +256,13 @@ def strict_integrity_errors(samples: list[EvalSample], manifest: object) -> tupl
         scores = sample.scores or {}
         checks = scores.get(CASE_CHECKS)
         verdict = scores.get(JUDGE)
-        if checks is None or len(scores) != 1 + len(extra) + int(judge is not None):
+        if (
+            getattr(sample, "limit", None) is not None
+            or getattr(sample, "error", None) is not None
+            or (getattr(sample, "metadata", {}) or {}).get("agent_error")
+            or checks is None
+            or len(scores) != 1 + len(extra) + int(judge is not None)
+        ):
             invalid += 1
             continue
         metadata = (verdict.metadata or {}) if verdict is not None else {}
@@ -272,7 +278,7 @@ def strict_integrity_errors(samples: list[EvalSample], manifest: object) -> tupl
         elif str(sample.id) not in effective and not extra and verdict is None:
             invalid += 1
     if invalid:
-        errors.append(f"{invalid} sample epoch(s) missing effective scoring or containing inconclusive judging")
+        errors.append(f"{invalid} sample epoch(s) incomplete, errored or containing inconclusive judging")
     return tuple(errors)
 
 
@@ -304,6 +310,8 @@ def _mean_tool_calls(samples: list[EvalSample]) -> float | None:
 
 def _epoch_error(sample: EvalSample) -> str | None:
     """The agent's error is better than a sample's error; the judge is not an agent error, so ignore it."""
+    if sample.limit is not None:
+        return "sample execution limit"
     agent = sample.metadata.get("agent_error") or (sample.error.message if sample.error else None)
     return agent or judge_error((sample.scores or {}).get(JUDGE))
 
