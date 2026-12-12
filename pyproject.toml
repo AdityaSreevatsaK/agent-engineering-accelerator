@@ -24,6 +24,9 @@ strands = [
 langgraph = [
     "langchain-core>=1.6.9,<2",
     "langgraph>=1.2.14,<2",
+    # Both upstream SDKs replaced vulnerable orjson with meteorjson in these releases.
+    "langgraph-sdk>=0.4.16,<0.5",
+    "langsmith>=0.16.12,<1",
     "openinference-instrumentation-langchain>=0.1.79,<0.2",
 ]
 bedrock-langgraph = [
