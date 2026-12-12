@@ -1,0 +1,31 @@
+name: Resolve security lock (temporary)
+on:
+  push:
+    branches: [chore/orjson-lock-resolution]
+permissions:
+  contents: read
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e
+        with:
+          version: '0.10.0'
+      - name: Resolve targeted package updates
+        run: |
+          uv lock --upgrade-package langgraph-sdk --upgrade-package langsmith
+          uv lock --check
+          python -c 'import tomllib; p = tomllib.load(open("uv.lock", "rb"))["package"]; assert not any(x["name"] == "orjson" for x in p); print([(x["name"], x["version"]) for x in p if x["name"] in ("meteorjson", "langgraph-sdk", "langsmith")])'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: resolved-security-lock
+          path: uv.lock
+          if-no-files-found: error
+          retention-days: 3
