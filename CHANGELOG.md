@@ -87,3 +87,9 @@ First complete release. Local only.
 - `aea init DIR` scaffolds an agent and dataset from a packaged template.
 - Examples: calculator (Strands, LangGraph, live Bedrock), orders (Strands, chained tools).
 - Docs: README guide for testing your own agent; `docs/review.md` for dependencies, data retention and security.
+
+
+- Development follow-up: opt-in strict regression gates with completeness and
+  evaluation-policy manifests, inconclusive-judge detection and explicit
+  acknowledgement of failing baselines; duplicate dataset IDs are no longer
+  disclosed in validation errors.

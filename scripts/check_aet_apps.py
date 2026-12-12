@@ -52,7 +52,7 @@ def check_app(adapter: str, template: str, factory: str, mapping: list[str]) -> 
             runs = project / phase
             cmd = [sys.executable, "-m", "agent_accelerator.cli", "check", "cases.jsonl",
                    "--adapter", adapter, "--agent", factory, *mapping,
-                   "--baseline", str(baseline), "--runs-dir", str(runs), "--max-samples", "1"]
+                   "--baseline", str(baseline), "--runs-dir", str(runs), "--max-samples", "1", "--strict"]
             if phase == "freeze":
                 cmd.append("--update-baseline")
             result = subprocess.run(

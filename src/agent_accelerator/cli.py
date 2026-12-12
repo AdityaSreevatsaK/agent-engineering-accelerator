@@ -121,6 +121,19 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
 
     validate_prices(args.input_price, args.output_price)  # fail before spending on a run
     judge_config = _judge_config(args)
+    strict = getattr(args, "strict", False)
+    case_ids: list[str] = []
+    deterministic_ids: list[str] = []
+    if strict:
+        from agent_accelerator.dataset import has_effective_assertion, load_dataset
+
+        cases = load_dataset(args.dataset)
+        case_ids = sorted(case.id for case in cases)
+        deterministic_ids = [case.id for case in cases if has_effective_assertion(case)]
+        if len(deterministic_ids) != len(cases) and not (args.scorer or judge_config):
+            raise ValueError("strict evaluation requires an effective evaluator for every case")
+        if args.capture_content:
+            raise ValueError("strict evaluation requires redacted output")
     run_dir = new_run_dir(args.runs_dir)
     from agent_accelerator.tracing import configure_tracing
 
@@ -144,6 +157,21 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
             output_map=args.output_map,
             config=args.config.as_posix() if args.config else None,
         )
+        if strict:
+            assert task.metadata is not None
+            provenance = task.metadata.get("judge")
+            task.metadata["strict_manifest"] = {
+                "version": 1,
+                "case_ids": case_ids,
+                "deterministic_ids": sorted(deterministic_ids),
+                "epochs": args.epochs,
+                "scorers": args.scorer,
+                "adapter": args.adapter,
+                "input_map": args.input_map,
+                "output_map": args.output_map,
+                "judge": {k: v for k, v in provenance.items() if not k.endswith("_path")}
+                if provenance else None,
+            }
         log_path = run_task(task, run_dir, args.capture_content, args.max_samples)
     except BaseException:
         # Nothing usable was written, and a log that failed mid-scrub may still hold payloads.
@@ -162,6 +190,10 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
         hint = "failure values are redacted; rerun with --capture-content to see them (do not commit that log)"
         print(f"hint: {hint}", file=sys.stderr)
     print(f"report: {report_path.as_posix()}")
+    if strict and results.integrity_errors:
+        for error in results.integrity_errors:
+            print(f"strict evaluation error: {error}", file=sys.stderr)
+        return EXIT_ERROR, run_dir
     return (EXIT_OK if results.status == "success" else EXIT_ERROR), run_dir
 
 
@@ -215,7 +247,8 @@ def _comparison(baseline_path: Path, current_path: Path, args: argparse.Namespac
     from agent_accelerator.report import render_comparison
 
     thresholds = Thresholds(
-        args.max_new_failures, args.max_pass_rate_drop, args.max_error_rate_increase, args.max_p_value
+        args.max_new_failures, args.max_pass_rate_drop, args.max_error_rate_increase, args.max_p_value,
+        strict=getattr(args, "strict", False),
     )
     baseline = load_results(baseline_path, args.min_case_pass_rate)
     cmp = compare(baseline, load_results(current_path, args.min_case_pass_rate), thresholds)
@@ -238,6 +271,14 @@ def _check(args: argparse.Namespace) -> int:
         print(f"ERROR run did not succeed: {run_dir.as_posix()}")
         return EXIT_ERROR
     if args.update_baseline:
+        if getattr(args, "strict", False):
+            from agent_accelerator.compare import load_results
+
+            results = load_results(run_dir, args.min_case_pass_rate)
+            if any(not case.passed for case in results.cases.values()) and not args.allow_failing_baseline:
+                print("ERROR strict baseline has failing cases; use --allow-failing-baseline to acknowledge",
+                      file=sys.stderr)
+                return EXIT_ERROR
         from agent_accelerator.baseline import freeze_run_as_baseline
 
         previous = freeze_run_as_baseline(
@@ -520,6 +561,7 @@ def build_parser() -> argparse.ArgumentParser:
     cmp.add_argument("current", type=Path, help="current run directory or log file")
     _add_threshold_args(cmp)
     cmp.add_argument("--output", type=Path, help="also write the Markdown report here")
+    cmp.add_argument("--strict", action="store_true", help="require matching complete strict evaluation manifests")
     cmp.set_defaults(func=_compare)
 
     rep = sub.add_parser("report", help="print the Markdown report for a run")
@@ -538,6 +580,10 @@ def build_parser() -> argparse.ArgumentParser:
         "--update-baseline", action="store_true", help="replace the baseline with this run instead of comparing"
     )
     _add_threshold_args(chk)
+    chk.add_argument("--strict", action="store_true", help="require effective scoring and complete matching runs")
+    chk.add_argument(
+        "--allow-failing-baseline", action="store_true", help="acknowledge failing cases in a strict baseline"
+    )
     chk.set_defaults(func=_check)
 
     exp = sub.add_parser("export", help="export a Markdown report to a self-contained HTML file or PDF")
@@ -587,6 +633,8 @@ def main(argv: list[str] | None = None) -> int:
             return EXIT_ERROR
     if (getattr(args, "input_map", None) or getattr(args, "output_map", None)) and args.adapter != "langgraph":
         parser.error("--input-map and --output-map need --adapter langgraph")  # exits with code 2
+    if getattr(args, "allow_failing_baseline", False) and not (args.strict and args.update_baseline):
+        parser.error("--allow-failing-baseline requires --strict --update-baseline")
     sys.path.insert(0, str(Path.cwd()))  # agent factories are resolved relative to the working directory
     try:
         return args.func(args)
