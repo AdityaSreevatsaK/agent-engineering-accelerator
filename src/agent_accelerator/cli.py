@@ -76,6 +76,25 @@ def _module_path(target: Path) -> str | None:
     return ".".join((*parts, "agent"))
 
 
+def _prepare_dataset(args: argparse.Namespace) -> int:
+    """Review a dataset without executing agents or contacting providers."""
+    from agent_accelerator.dataset_prep import import_cases, review_cases, write_draft
+
+    cases = import_cases(args.source)
+    review = review_cases(cases)
+    print(f"Cases: {review.total}; with deterministic assertions: {review.covered}")
+    print(f"Without deterministic assertions: {review.uncovered}; repeated inputs: {review.repeated_inputs}")
+    print(f"Empty inputs: {review.empty_inputs}")
+    print("Review status: DRAFT; expected answers and coverage require human review.")
+    if args.require_assertions and (review.uncovered or review.empty_inputs):
+        print("ERROR dataset has uncovered cases or empty inputs", file=sys.stderr)
+        return EXIT_ERROR
+    if args.output is not None:
+        write_draft(args.output, cases)
+        print(f"Draft written: {args.output.as_posix()}")
+    return EXIT_OK
+
+
 def _doctor(args: argparse.Namespace) -> int:
     """Check local inputs and importability without executing agent factories or creating run artefacts.
 
@@ -580,6 +599,12 @@ def build_parser(*, deferred: bool = False) -> argparse.ArgumentParser:
     init.add_argument("dir", type=Path, help="folder to create (parents allowed)")
     init.add_argument("--force", action="store_true", help="overwrite agent.py and dataset.jsonl in a non-empty folder")
     init.set_defaults(func=_init)
+
+    prepare = sub.add_parser("prepare-dataset", help="review CSV, JSON or JSONL cases and optionally write a draft")
+    prepare.add_argument("source", type=Path, help="source file (.csv, .json or .jsonl)")
+    prepare.add_argument("--output", type=Path, help="new JSONL draft path; existing files are never replaced")
+    prepare.add_argument("--require-assertions", action="store_true", help="reject uncovered cases and empty inputs")
+    prepare.set_defaults(func=_prepare_dataset)
 
     doctor = sub.add_parser("doctor", help="check dataset, config and factory imports without evaluating agents")
     doctor.add_argument("dataset", type=Path, help="JSONL dataset to validate without evaluating")

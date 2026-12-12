@@ -125,3 +125,27 @@ strict mode but not comparison thresholds; `check` applies both sections.
 `compare` still takes explicit threshold flags. A configured judge can make
 provider calls during evaluation, so review the chosen model before running.
 Credentials, raw content capture and baseline activation are not TOML settings.
+
+
+### Prepare a draft dataset locally
+
+`aea prepare-dataset cases.csv` previews structural coverage without writing
+anything or executing an agent. Use `--output draft.jsonl` to create a new
+JSONL file, and `--require-assertions` to reject cases without deterministic
+assertions or with empty inputs.
+
+CSV supports exactly the required columns `id,input` and optional
+`expected_output,category` (the latter becomes metadata). Blank CSV expected
+outputs are treated as missing; use JSON if an explicitly empty expected
+answer is intentional. JSON accepts an array of full AEA case objects;
+JSONL accepts the existing case format. IDs must be unique and nonblank.
+The preview prints counts, not prompts or answer values. Repeated input
+counts are informational, because different contracts can share an input.
+
+An output is always a **draft**, never approved ground truth. Review expected
+answers, negative and boundary scenarios, tool contracts and coverage before
+freezing a baseline. The tool does not call models, invent answers or generate
+test cases. Output must be a new .jsonl file in an existing directory; existing
+files and symbolic links are rejected. Use a private trusted local directory
+and approved synthetic data. POSIX output is owner-only; Windows ACLs and
+concurrent hostile filesystem changes are outside this guarantee.
