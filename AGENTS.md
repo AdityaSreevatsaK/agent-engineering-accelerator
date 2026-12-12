@@ -1091,3 +1091,11 @@ Schema 1 adds typed `[evaluation]` and `[gate]` sections validated in
 `config.py`; CLI flags override configured settings, then defaults apply.
 Do not permit raw capture, credentials or baseline activation via configuration.
 Use the same loader for future local UI tooling. See `docs/USAGE.md`.
+
+
+**Dataset preparation:** `aea prepare-dataset SOURCE` is an offline,
+read-only structural review by default. `--output` creates a new draft
+JSONL; `--require-assertions` rejects uncovered/empty-input cases. The
+shared library is `dataset_prep.py`. Neither coverage counts nor imported
+answers establish approved ground truth. Keep source values out of
+diagnostics and require explicit review before baseline activation.
