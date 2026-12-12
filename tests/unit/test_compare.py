@@ -1187,3 +1187,42 @@ def test_agent_error_cannot_pass_with_correct_scores(tmp_path):
     assert case.passes == 0
     assert case.error == "RuntimeError: interrupted after scoring"
     assert case.failures == {"execution_error": "sample recorded an execution error"}
+
+
+
+def test_strict_compare_requires_matching_manifests_and_case_ids():
+    from dataclasses import replace
+
+    baseline = replace(
+        make_run({"a": make_case("a"), "b": make_case("b")}, dataset_sha256="same"),
+        strict_manifest={"version": 1},
+    )
+    assert not compare(baseline, baseline, Thresholds(strict=True)).regressed
+    current = replace(baseline, cases={"a": make_case("a")})
+    assert compare(baseline, current, Thresholds(strict=True)).regressed
+    assert compare(baseline, replace(baseline, dataset_sha256="other"), Thresholds(strict=True)).regressed
+    assert compare(baseline, replace(baseline, strict_manifest=None), Thresholds(strict=True)).regressed
+    current = replace(baseline, integrity_errors=("missing epoch",))
+    assert compare(baseline, current, Thresholds(strict=True)).regressed
+
+
+def test_strict_integrity_rejects_missing_duplicate_and_inconclusive_epochs():
+    from types import SimpleNamespace
+
+    from agent_accelerator.compare import strict_integrity_errors
+    from agent_accelerator.scorers import CASE_CHECKS
+
+    manifest = {
+        "version": 1, "case_ids": ["a"], "deterministic_ids": ["a"], "epochs": 2,
+        "scorers": [], "judge": None,
+    }
+    first = SimpleNamespace(id="a", epoch=1, scores={CASE_CHECKS: Score(value=CORRECT)})
+    second = SimpleNamespace(id="a", epoch=2, scores={CASE_CHECKS: Score(value=CORRECT)})
+    assert not strict_integrity_errors([first, second], manifest)
+    assert strict_integrity_errors([first], manifest)
+    assert strict_integrity_errors([first, first], manifest)
+    assert strict_integrity_errors([first, second], None)
+    manifest["judge"] = {"model": "mock"}
+    first.scores["judge"] = Score(value=CORRECT, metadata={"order_disagreed": True})
+    second.scores["judge"] = Score(value=CORRECT)
+    assert strict_integrity_errors([first, second], manifest)

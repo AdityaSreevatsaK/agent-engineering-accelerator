@@ -289,3 +289,29 @@ def test_valid_expected_json_schema_with_explicit_draft_is_accepted():
         },
     )
     assert case.expected_json_schema["type"] == "object"
+
+
+
+@pytest.mark.parametrize(("fields", "effective"), [
+    ({}, False),
+    ({"output_contains": []}, False),
+    ({"output_contains": [""]}, False),
+    ({"expected_tool_calls": [], "allow_extra_tool_calls": True}, False),
+    ({"expected_tool_calls": []}, True),
+    ({"expected_output": ""}, True),
+    ({"max_tool_calls": 0}, True),
+    ({"expect_interrupt": False}, True),
+    ({"output_contains": ["answer"]}, True),
+])
+def test_effective_assertions(fields, effective):
+    from agent_accelerator.dataset import has_effective_assertion
+
+    assert has_effective_assertion(Case(id="case", input="test", **fields)) is effective
+
+
+def test_duplicate_case_diagnostic_does_not_reveal_id(tmp_path):
+    path = tmp_path / "cases.jsonl"
+    path.write_text('{"id":"private-sentinel","input":"x"}\n' * 2, encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate case ids") as error:
+        load_dataset(path)
+    assert "private-sentinel" not in str(error.value)

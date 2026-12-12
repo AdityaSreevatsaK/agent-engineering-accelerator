@@ -1070,3 +1070,10 @@ Before proposing new work:
 - [ ] Report observed outcomes with exact links and clearly identify remaining blockers.
 
 **Final operating principle:** AEA should make existing agents more *testable, observable and safely comparable* without taking ownership of their application logic or claiming guarantees the evidence cannot support.
+
+
+**Strict regression policy:** Prefer `aea check --strict` for new CI gates and
+`aea compare --strict` for their saved runs. Establish a fresh strict baseline;
+legacy reports cannot prove strict completeness. Use explicit acknowledgement for
+a failing strict baseline. Keep exploratory comparisons non-strict when intentional
+dataset changes are being investigated. See docs/USAGE.md.

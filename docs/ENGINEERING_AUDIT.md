@@ -57,3 +57,13 @@ The [14 November 2026 release-readiness assessment](RELEASE_READINESS.md) record
 ## Known limits
 
 The snapshot backups are append-only and need retention management. Review the [release candidate checklist](RELEASE_CANDIDATE_CHECKLIST.md) before requesting any promotion. A cooperative lock does not coordinate arbitrary third-party writers. Existing comparator statistics are informative unless threshold options explicitly activate gates. The sample Orders and Expense data are illustrative, not client-domain acceptance tests.
+
+
+## December evaluation-integrity follow-up
+
+Strict gates address vacuous assertion coverage, missing or duplicated epochs,
+dataset drift, evaluator-policy changes and inconclusive judging. Existing
+non-strict behaviour remains available for exploratory comparisons. Generated
+framework integration checks exercise strict mode. Further work: independently
+verify runtime deadlines, process isolation, cancellation, filesystem failures,
+bounded ingestion and configuration authoring. The release decision remains unchanged.

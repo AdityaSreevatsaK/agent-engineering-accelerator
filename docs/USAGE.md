@@ -40,3 +40,18 @@ uv run --locked python scripts/check_examples.py
 ```
 
 All sample models run locally. Never enable a live-agent factory or a paid judge in automated CI without explicit approval.
+
+
+### Strict regression gates
+
+Use `aea check DATASET --config aea.toml --baseline baseline --strict --update-baseline`
+to create a strict baseline, then repeat without `--update-baseline`.
+Use `aea compare BASELINE CURRENT --strict` for offline comparison.
+Strict mode requires a meaningful deterministic assertion or a configured judge/custom
+scorer, complete case/epoch coverage, matching dataset fingerprints and matching
+evaluation policy (adapter, mappings, scorer references, judge provenance and epochs).
+Skipped or conflicting judges are evaluation errors, except an expected interrupt
+with deterministic checks. Failing strict baselines require explicit
+`--allow-failing-baseline`. Strict mode requires redacted runs and a newly created
+strict baseline; legacy logs remain supported by non-strict comparisons.
+Scorer reference identity is recorded, not proof that scorer source code is unchanged.

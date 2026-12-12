@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from collections import Counter
 from pathlib import Path
 from typing import Any, Literal
 
@@ -84,12 +85,28 @@ def load_dataset(path: Path) -> list[Case]:
             detail = f"{field}: {reason}" if field else reason
             raise ValueError(f"{path}:{line_no}: invalid case: {detail}") from None
     ids = [c.id for c in cases]
-    duplicates = sorted({i for i in ids if ids.count(i) > 1})
-    if duplicates:
-        raise ValueError(f"{path}: duplicate case ids: {', '.join(duplicates)}")
+    duplicate_count = sum(count > 1 for count in Counter(ids).values())
+    if duplicate_count:
+        raise ValueError(f"{path}: duplicate case ids ({duplicate_count} distinct duplicates)")
     if not cases:
         raise ValueError(f"{path}: dataset is empty")
     return cases
+
+
+def has_effective_assertion(case: Case) -> bool:
+    """Whether a case declares at least one non-vacuous deterministic assertion."""
+    return (
+        case.expected_output is not None
+        or any(value.strip() for value in case.output_contains or [])
+        or any(value.strip() for value in case.output_not_contains or [])
+        or bool(case.expected_json_schema)
+        or (case.expected_tool_calls is not None and (
+            bool(case.expected_tool_calls) or not case.allow_extra_tool_calls
+        ))
+        or bool(case.expected_tools or case.tool_order or case.forbidden_tools or case.expected_tool_args)
+        or case.max_tool_calls is not None
+        or case.expect_interrupt is not None
+    )
 
 
 def dataset_sha256(path: Path) -> str:

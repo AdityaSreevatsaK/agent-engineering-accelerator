@@ -1,5 +1,6 @@
 """Compare a run against a baseline, case by case, and decide whether it regressed."""
 
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -52,6 +53,8 @@ class RunResults:
     cases: dict[str, CaseResult]
     capture_content: bool = False  # run kept unredacted prompts and outputs; False for logs that predate the key
     judge: tuple[JudgedEpoch, ...] = ()  # every case-epoch when the run was judged; empty when no judge ran
+    strict_manifest: dict | None = None
+    integrity_errors: tuple[str, ...] = ()
 
     @property
     def pass_rate(self) -> float:
@@ -87,6 +90,8 @@ class Thresholds:
     max_pass_rate_drop: float = 0.0  # fraction, e.g. 0.05 allows a five-point drop
     max_error_rate_increase: float = 0.0
     max_p_value: float | None = None  # opt-in: a case or pooled one-sided Fisher p at or below this regresses
+
+    strict: bool = False
 
     def __post_init__(self) -> None:
         if type(self.max_new_failures) is not int or self.max_new_failures < 0:
@@ -213,7 +218,62 @@ def load_results(path: Path, min_case_pass_rate: float = 1.0) -> RunResults:
         cases=cases,
         capture_content=metadata.get("capture_content") is True,
         judge=judged_epochs(log.samples or []),
+        strict_manifest=metadata.get("strict_manifest") if isinstance(metadata.get("strict_manifest"), dict) else None,
+        integrity_errors=strict_integrity_errors(log.samples or [], metadata.get("strict_manifest")),
     )
+
+
+def strict_integrity_errors(samples: list[EvalSample], manifest: object) -> tuple[str, ...]:
+    """Verify the recorded strict contract, independently of quality thresholds."""
+    if not isinstance(manifest, dict) or manifest.get("version") != 1:
+        return ("missing or unsupported strict evaluation manifest",)
+    ids = manifest.get("case_ids")
+    epochs = manifest.get("epochs")
+    extra = manifest.get("scorers")
+    deterministic = manifest.get("deterministic_ids")
+    judge = manifest.get("judge")
+    if (
+        not isinstance(ids, list) or not ids or not all(isinstance(i, str) for i in ids)
+        or len(set(ids)) != len(ids)
+        or type(epochs) is not int or epochs < 1
+        or not isinstance(extra, list) or not all(isinstance(i, str) for i in extra)
+        or not isinstance(deterministic, list) or not all(isinstance(i, str) for i in deterministic)
+        or not set(deterministic).issubset(ids)
+        or (judge is not None and not isinstance(judge, dict))
+    ):
+        return ("invalid strict evaluation manifest",)
+    errors: list[str] = []
+    counts = Counter((str(s.id), s.epoch) for s in samples)
+    if (
+        set(str(s.id) for s in samples) != set(ids)
+        or len(counts) != len(ids) * epochs
+        or any(n != 1 or not 1 <= epoch <= epochs for (_, epoch), n in counts.items())
+    ):
+        errors.append("case/epoch coverage differs from the manifest")
+    effective = set(deterministic)
+    invalid = 0
+    for sample in samples:
+        scores = sample.scores or {}
+        checks = scores.get(CASE_CHECKS)
+        verdict = scores.get(JUDGE)
+        if checks is None or len(scores) != 1 + len(extra) + int(judge is not None):
+            invalid += 1
+            continue
+        metadata = (verdict.metadata or {}) if verdict is not None else {}
+        if judge is not None and (
+            verdict is None
+            or metadata.get("order_disagreed")
+            or (metadata.get("not_judged") and not (
+                metadata.get("not_judged") == "interrupted" and str(sample.id) in effective
+            ))
+            or metadata.get("error")
+        ):
+            invalid += 1
+        elif str(sample.id) not in effective and not extra and verdict is None:
+            invalid += 1
+    if invalid:
+        errors.append(f"{invalid} sample epoch(s) missing effective scoring or containing inconclusive judging")
+    return tuple(errors)
 
 
 def _sample_failures(sample: EvalSample, error: str | None) -> dict[str, str]:
@@ -283,6 +343,19 @@ def compare(baseline: RunResults, current: RunResults, thresholds: Thresholds) -
             result.still_failing.append(case_id)
     result.removed = sorted(set(baseline.cases) - set(current.cases))
 
+    if thresholds.strict:
+        for side, run in (("baseline", baseline), ("current", current)):
+            if run.strict_manifest is None:
+                result.regressions.append(f"{side}: strict manifest required")
+            result.regressions.extend(f"{side}: {error}" for error in run.integrity_errors)
+        if baseline.status != "success":
+            result.regressions.append("baseline run was not successful")
+        if not baseline.dataset_sha256 or baseline.dataset_sha256 != current.dataset_sha256:
+            result.regressions.append("strict comparison requires identical dataset fingerprints")
+        if baseline.strict_manifest != current.strict_manifest:
+            result.regressions.append("strict evaluation policies differ")
+        if result.added or result.removed:
+            result.regressions.append("strict comparison requires identical case identities")
     if current.status != "success":
         result.regressions.append(f"current run status is {current.status!r}")
     if len(result.newly_failing) > thresholds.max_new_failures:
