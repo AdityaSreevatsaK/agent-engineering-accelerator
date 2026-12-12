@@ -23,6 +23,16 @@ jobs:
           uv lock --upgrade-package langgraph-sdk --upgrade-package langsmith
           uv lock --check
           python -c 'import tomllib; p = tomllib.load(open("uv.lock", "rb"))["package"]; assert not any(x["name"] == "orjson" for x in p); print([(x["name"], x["version"]) for x in p if x["name"] in ("meteorjson", "langgraph-sdk", "langsmith")])'
+      - name: Emit exact lock patch and digest for read-only transfer
+        run: |
+          python - <<'PY'
+          import base64, hashlib, pathlib, subprocess
+          patch = subprocess.check_output(["git", "diff", "--no-ext-diff", "--no-color", "--unified=0", "--", "uv.lock"])
+          data = base64.b64encode(patch).decode("ascii")
+          for start in range(0, len(data), 2000):
+              print(f"LOCKPATCH {start:08d} {data[start:start+2000]}")
+          print("LOCKSHA " + hashlib.sha256(pathlib.Path("uv.lock").read_bytes()).hexdigest())
+          PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: resolved-security-lock
