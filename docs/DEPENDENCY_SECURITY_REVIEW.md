@@ -158,3 +158,21 @@ data retention, CI action dependencies and the remaining approval fields.
 The **security owner** must approve data classification, provider permissions, log/trace access, backup retention, Windows ACLs and accepted vulnerability findings. The **release owner** must approve any change to `master`, tag, package distribution and intended customer scope. A real **independent pilot** is required to claim multi-team adoption.
 
 **Decision:** Continue synthetic local demonstrations only. No customer data or production use authorised by this self-assessment.
+
+
+## 12 December 2026: orjson advisory remediation candidate
+
+CI run 48958270421 detected four advisory records (PYSEC-2026-4403 through
+PYSEC-2026-4406) for orjson 3.13.0. No patched upstream orjson release was
+available. The affected lock was inherited, not introduced by the strict gate.
+The upstream SDKs now depend on the maintained temporary meteorjson fork.
+The targeted resolver run [48959331520](https://github.com/AdityaSreevatsaK/agent-engineering-accelerator/actions/runs/48959331520)
+selected langgraph-sdk 0.4.17, langsmith 0.16.12 and meteorjson 3.13.0;
+orjson was removed from all lock variants. Generated lock SHA-256:
+`b9293e9ccd07cd45e2fd93e7483615b1fbf1d29bf55509d2a89ed8ccebc7116f`.
+Sources: [disclosure](https://blog.trailofbits.com/2026/12/10/unpatched-critical-vulnerabilities-in-orjson/),
+[SDK migration](https://github.com/langchain-ai/langgraph/pull/10101),
+[LangSmith dependency metadata](https://github.com/langchain-ai/langsmith-python/blob/7cff4801efc59c8b45aa74df4873fc1274cdf683/pyproject.toml).
+The fork has a temporary maintenance horizon (31 May 2027); reassess before
+then. Full-lock advisory and platform/CI checks must pass on the resulting
+commit. This is not independent security or licence approval.
