@@ -122,10 +122,13 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
     validate_prices(args.input_price, args.output_price)  # fail before spending on a run
     judge_config = _judge_config(args)
     strict = getattr(args, "strict", False)
+    case_ids: list[str] = []
+    deterministic_ids: list[str] = []
     if strict:
         from agent_accelerator.dataset import has_effective_assertion, load_dataset
 
         cases = load_dataset(args.dataset)
+        case_ids = sorted(case.id for case in cases)
         deterministic_ids = [case.id for case in cases if has_effective_assertion(case)]
         if len(deterministic_ids) != len(cases) and not (args.scorer or judge_config):
             raise ValueError("strict evaluation requires an effective evaluator for every case")
@@ -155,10 +158,11 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
             config=args.config.as_posix() if args.config else None,
         )
         if strict:
+            assert task.metadata is not None
             provenance = task.metadata.get("judge")
             task.metadata["strict_manifest"] = {
                 "version": 1,
-                "case_ids": sorted(case.id for case in cases),
+                "case_ids": case_ids,
                 "deterministic_ids": sorted(deterministic_ids),
                 "epochs": args.epochs,
                 "scorers": args.scorer,
@@ -577,7 +581,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_threshold_args(chk)
     chk.add_argument("--strict", action="store_true", help="require effective scoring and complete matching runs")
-    chk.add_argument("--allow-failing-baseline", action="store_true", help="acknowledge failing cases in a strict baseline")
+    chk.add_argument(
+        "--allow-failing-baseline", action="store_true", help="acknowledge failing cases in a strict baseline"
+    )
     chk.set_defaults(func=_check)
 
     exp = sub.add_parser("export", help="export a Markdown report to a self-contained HTML file or PDF")
