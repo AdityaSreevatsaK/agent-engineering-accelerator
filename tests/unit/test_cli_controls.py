@@ -337,3 +337,17 @@ def test_valid_quality_gate_boundaries_remain_supported(command, flag, value, ex
     )
     parsed = cli.build_parser().parse_args([*args, flag, value])
     assert getattr(parsed, flag.removeprefix("--").replace("-", "_")) == expected
+
+
+@pytest.mark.parametrize("command", ["run", "check"])
+def test_invalid_run_timeout_rejected_before_run_directory(tmp_path, command):
+    args = command_args(command, tmp_path, "--agent", "test:factory", "--run-timeout", "0")
+    assert cli.main(args) == cli.EXIT_ERROR
+    assert not (tmp_path / "runs").exists()
+
+
+def test_supervised_run_rejects_raw_capture(tmp_path):
+    args = command_args("run", tmp_path, "--agent", "test:factory",
+                        "--run-timeout", "1", "--capture-content")
+    assert cli.main(args) == cli.EXIT_ERROR
+    assert not (tmp_path / "runs").exists()

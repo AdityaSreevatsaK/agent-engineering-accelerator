@@ -85,3 +85,16 @@ even when the recorded scorer reports success. Non-capture logs are removed
 from the in-memory filesystem on cancellation and exceptional exits.
 The deadline does not isolate arbitrary code or guarantee termination of a
 blocking synchronous function; whole-process supervision is still required.
+
+
+### Whole-run worker supervision
+
+The optional `--run-timeout` places only evaluation and report generation
+in a new Python process. The parent owns baseline comparison/activation.
+The supervisor rejects a zero exit without a completed report, limits
+cancellation cleanup time, and tries to terminate the worker tree. Windows
+tree termination is best effort; detached descendants, external provider
+requests, filesystem side effects and untrusted code remain outside the
+guarantee. Raw capture is disallowed in this mode. The slow suite exercises
+a blocked subprocess and verifies that an established baseline is unchanged
+by a timed-out CLI run.

@@ -114,7 +114,30 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
-    """Runs the dataset, prints the run summary, and returns the exit code and the new run directory."""
+    """Execute in a fresh supervised process when a whole-run deadline is requested."""
+    timeout = getattr(args, "run_timeout", None)
+    if timeout is None:
+        return _execute_local_run(args)
+    if timeout < 1:
+        raise ValueError("--run-timeout must be at least 1 second")
+    if args.capture_content:
+        raise ValueError("--run-timeout requires redacted output (no --capture-content)")
+    from agent_accelerator.run import new_run_dir
+    from agent_accelerator.worker import supervise
+
+    run_dir = new_run_dir(args.runs_dir)
+    try:
+        code = supervise(args, run_dir, timeout)
+    except BaseException:
+        shutil.rmtree(run_dir, ignore_errors=True)
+        raise
+    if code != EXIT_OK and not (run_dir / "report.md").is_file():
+        shutil.rmtree(run_dir, ignore_errors=True)
+    return code, run_dir
+
+
+def _execute_local_run(args: argparse.Namespace, run_dir: Path | None = None) -> tuple[int, Path]:
+    """Run only evaluation and reporting, never compare or activate a baseline."""
     # Order matters: tracing must be configured before the adapter imports the framework.
     from agent_accelerator.report import validate_prices
     from agent_accelerator.run import new_run_dir
@@ -137,7 +160,8 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
             raise ValueError("strict evaluation requires an effective evaluator for every case")
         if args.capture_content:
             raise ValueError("strict evaluation requires redacted output")
-    run_dir = new_run_dir(args.runs_dir)
+    if run_dir is None:
+        run_dir = new_run_dir(args.runs_dir)
     from agent_accelerator.tracing import configure_tracing
 
     provider = configure_tracing(run_dir / "traces.jsonl", args.capture_content)
@@ -169,6 +193,7 @@ def _execute_run(args: argparse.Namespace) -> tuple[int, Path]:
                 "deterministic_ids": sorted(deterministic_ids),
                 "epochs": args.epochs,
                 "case_timeout": case_timeout,
+                **({"run_timeout": args.run_timeout} if getattr(args, "run_timeout", None) is not None else {}),
                 "scorers": args.scorer,
                 "adapter": args.adapter,
                 "input_map": args.input_map,
@@ -453,6 +478,7 @@ def _add_run_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--capture-content", action="store_true", help="keep prompts, outputs and tool payloads")
     parser.add_argument("--epochs", type=int, default=1, help="run each case N times (for live models)")
     parser.add_argument("--case-timeout", type=int, metavar="SECONDS", help="Inspect per-sample clock-time limit")
+    parser.add_argument("--run-timeout", type=int, metavar="SECONDS", help="whole-run supervised worker deadline")
     parser.add_argument("--max-samples", type=int, help="run at most N cases at once (default: Inspect's limit)")
     parser.add_argument(
         "--scorer",
